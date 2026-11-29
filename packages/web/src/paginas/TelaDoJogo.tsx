@@ -25,6 +25,7 @@ import { useAvisoUnico } from "../componentes/jogo/avisoUnico";
 import { AvisoCartasHerdadas } from "../componentes/jogo/CartasHerdadas";
 import { CartasRecebidas } from "../componentes/jogo/CartasRecebidas";
 import { CartasUsadas } from "../componentes/jogo/CartasUsadas";
+import { AvisoObjetivoRecebido, useObjetivoRecebido } from "../componentes/jogo/ObjetivoRecebido";
 import { Orientacao, useOrientacao } from "../componentes/jogo/Orientacao";
 import { PainelAcao, PainelDeFora } from "../componentes/jogo/PainelAcao";
 import { TelaDeVitoria } from "../componentes/jogo/TelaDeVitoria";
@@ -126,6 +127,7 @@ export function TelaDoJogo({ partidaId, lobby, presenca, jogo }: Props) {
     [etapa, etapaDeFora, escolha],
   );
   const orientacao = useOrientacao(partidaId, visao, etapa, lobby.status === "em_andamento");
+  const objetivo = useObjetivoRecebido(partidaId, visao, lobby.status === "em_andamento");
   const cartasRecebidas = useAvisoUnico("fimDaVez", partidaId, jogo?.fimDaVez);
   const avioes = useAvisoUnico("inicioDaVez", partidaId, jogo?.inicioDaVez);
   const cartasUsadas = useAvisoUnico("cartasUsadas", partidaId, jogo?.cartasUsadas);
@@ -315,7 +317,7 @@ export function TelaDoJogo({ partidaId, lobby, presenca, jogo }: Props) {
             🎲
           </BotaoIcone>
           {minhasCartas && (
-            <BotaoIcone dica="Minhas cartas" onClick={() => setJanela("cartas")}>
+            <BotaoIcone dica="Minhas cartas e objetivo" onClick={() => setJanela("cartas")}>
               🃏 <span className="tabular-nums">{minhasCartas.length}</span>
             </BotaoIcone>
           )}
@@ -378,7 +380,16 @@ export function TelaDoJogo({ partidaId, lobby, presenca, jogo }: Props) {
       {avioes.aviso && !herdadas.aviso && !cartasUsadas.aviso && !fim && !combateVisivel && (
         <AvioesRecebidos aviso={avioes.aviso} onFechar={avioes.fechar} />
       )}
+      {objetivo.aviso &&
+        !herdadas.aviso &&
+        !avioes.aviso &&
+        !cartasUsadas.aviso &&
+        !fim &&
+        !combateVisivel && (
+          <AvisoObjetivoRecebido aviso={objetivo.aviso} onFechar={objetivo.fechar} />
+        )}
       {orientacao.mensagem &&
+        !objetivo.aviso &&
         !herdadas.aviso &&
         !avioes.aviso &&
         !cartasUsadas.aviso &&
@@ -387,6 +398,7 @@ export function TelaDoJogo({ partidaId, lobby, presenca, jogo }: Props) {
           <Orientacao mensagem={orientacao.mensagem} onFechar={orientacao.fechar} />
         )}
       {cartasRecebidas.aviso &&
+        !objetivo.aviso &&
         !herdadas.aviso &&
         !avioes.aviso &&
         !cartasUsadas.aviso &&
