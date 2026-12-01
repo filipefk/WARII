@@ -14,7 +14,7 @@ import {
   type VisaoPartida,
 } from "@warii/engine";
 import type { Escolha } from "@warii/shared";
-import { createContext, type ReactNode, useContext, useEffect, useState } from "react";
+import { createContext, type ReactNode, useContext, useEffect, useId, useState } from "react";
 import {
   type Etapa,
   explicarInvalido,
@@ -463,6 +463,20 @@ export function Antiaereo({
   );
 }
 
+// Balão de explicação que aparece ao passar o mouse (ou focar pelo teclado) no `group` que o
+// contém.
+function Balao({ id, children }: { id?: string; children: ReactNode }) {
+  return (
+    <span
+      id={id}
+      role="tooltip"
+      className="pointer-events-none absolute top-full left-0 z-10 mt-espaco-1 hidden w-64 rounded-raio-md border border-border bg-panel-2 px-espaco-4 py-espaco-3 text-dica font-normal tracking-normal text-text normal-case group-focus-within:block group-hover:block"
+    >
+      {children}
+    </span>
+  );
+}
+
 // Texto recusado com a explicação ao passar o mouse (ou ao focar pelo teclado).
 function ComExplicacao({ texto, explicacao }: { texto: string; explicacao: string }) {
   return (
@@ -473,12 +487,35 @@ function ComExplicacao({ texto, explicacao }: { texto: string; explicacao: strin
       >
         {texto}
       </span>
-      <span
-        role="tooltip"
-        className="pointer-events-none absolute top-full left-0 z-10 mt-espaco-1 hidden w-64 rounded-raio-md border border-border bg-panel-2 px-espaco-4 py-espaco-3 text-dica font-normal tracking-normal text-text normal-case group-focus-within:block group-hover:block"
-      >
-        {explicacao}
-      </span>
+      <Balao>{explicacao}</Balao>
+    </span>
+  );
+}
+
+// "Iniciar ataque" sempre presente na fase de ataque: em destaque quando dá para iniciar; senão
+// desabilitado, com o motivo num balão (o botão desabilitado não recebe hover nem foco, por isso o
+// balão fica no invólucro).
+function BotaoIniciarAtaque({
+  motivo,
+  ocupado,
+  onClick,
+}: {
+  motivo: string | null;
+  ocupado: boolean;
+  onClick: () => void;
+}) {
+  const id = useId();
+  if (motivo === null) {
+    return (
+      <Botao destaque disabled={ocupado} onClick={onClick}>
+        Iniciar ataque
+      </Botao>
+    );
+  }
+  return (
+    <span className="group relative inline-block" tabIndex={0} aria-describedby={id}>
+      <Botao disabled>Iniciar ataque</Botao>
+      <Balao id={id}>{motivo}</Balao>
     </span>
   );
 }
@@ -545,6 +582,16 @@ function Terrestre({
   etapa: Extract<Etapa, { tipo: "terrestre" }>;
 }) {
   const { origem, alvo, maximoDados } = etapa;
+  const motivo =
+    etapa.origens.size === 0
+      ? "Nenhum território seu pode atacar por terra agora."
+      : origem === null
+        ? "Escolha no mapa o território de onde parte o ataque."
+        : alvo === null
+          ? `Escolha no mapa o alvo vizinho de ${nomeT(origem)}.`
+          : maximoDados === 0
+            ? `${nomeT(origem)} não pode atacar ${nomeT(alvo)} agora.`
+            : null;
   return (
     <>
       <AbasDeAtaque ctx={ctx} aereo={false} />
@@ -561,18 +608,20 @@ function Terrestre({
         <Dica>
           De <b>{nomeT(origem)}</b>: clique no alvo vizinho. Clique de novo na origem para trocá-la.
         </Dica>
-      ) : (
-        <>
-          <Linha>
-            <Botao
-              disabled={ctx.ocupado || maximoDados === 0}
-              onClick={() => ctx.mandar({ tipo: "iniciarAtaqueTerrestre", origem, alvo })}
-            >
-              Iniciar ataque
-            </Botao>
-          </Linha>
-          <Dica>O combate abre numa janela para toda a mesa; lá você escolhe os dados e rola.</Dica>
-        </>
+      ) : null}
+      <Linha>
+        <BotaoIniciarAtaque
+          motivo={motivo}
+          ocupado={ctx.ocupado}
+          onClick={() =>
+            origem !== null &&
+            alvo !== null &&
+            ctx.mandar({ tipo: "iniciarAtaqueTerrestre", origem, alvo })
+          }
+        />
+      </Linha>
+      {motivo === null && (
+        <Dica>O combate abre numa janela para toda a mesa; lá você escolhe os dados e rola.</Dica>
       )}
       <EncerrarAtaques ctx={ctx} />
       <BotoesDeCartas ctx={ctx} />
@@ -616,27 +665,34 @@ function Aereo({ ctx, etapa }: { ctx: Contexto; etapa: Extract<Etapa, { tipo: "a
       ) : alvo === null ? (
         <Dica>Clique no alvo: território de um adversário com 2 ou mais exércitos.</Dica>
       ) : (
-        <>
-          <p className="mt-espaco-3">
-            Alvo: <b>{nomeT(alvo)}</b>, com {plural(total, "bombardeiro", "bombardeiros")}.
-          </p>
-          <Linha>
-            <Botao
-              disabled={ctx.ocupado}
-              onClick={() =>
-                ctx.mandar({
-                  tipo: "iniciarAtaqueAereo",
-                  alvo,
-                  daBase: etapa.daBase,
-                  ...(cartas && { cartas }),
-                })
-              }
-            >
-              Iniciar ataque
-            </Botao>
-          </Linha>
-        </>
+        <p className="mt-espaco-3">
+          Alvo: <b>{nomeT(alvo)}</b>, com {plural(total, "bombardeiro", "bombardeiros")}.
+        </p>
       )}
+      <Linha>
+        <BotaoIniciarAtaque
+          motivo={
+            etapa.problemaCartas ??
+            (total === 0
+              ? "Escolha ao menos 1 bombardeiro."
+              : etapa.opcoes.size === 0
+                ? "Nenhum alvo possível com essa combinação."
+                : alvo === null
+                  ? "Escolha o alvo no mapa: território de um adversário com 2 ou mais exércitos."
+                  : null)
+          }
+          ocupado={ctx.ocupado}
+          onClick={() =>
+            alvo !== null &&
+            ctx.mandar({
+              tipo: "iniciarAtaqueAereo",
+              alvo,
+              daBase: etapa.daBase,
+              ...(cartas && { cartas }),
+            })
+          }
+        />
+      </Linha>
       <EncerrarAtaques ctx={ctx} />
       <BotoesDeCartas ctx={ctx} />
     </>

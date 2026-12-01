@@ -5,21 +5,27 @@ import type { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode } from "react
 import { TONS } from "../ui/cores";
 
 // Não existe botão "primário" colorido: a ação em destaque é a primeira da linha. `ativo` é a
-// aba ou o filtro selecionado.
+// aba ou o filtro selecionado; `destaque` marca a ação principal da etapa com borda âmbar
+// de 2px e texto âmbar em negrito, sem preencher.
 export function Botao({
   ocupado = false,
   ativo = false,
+  destaque = false,
   className = "",
   disabled,
   children,
   ...resto
-}: ButtonHTMLAttributes<HTMLButtonElement> & { ocupado?: boolean; ativo?: boolean }) {
+}: ButtonHTMLAttributes<HTMLButtonElement> & {
+  ocupado?: boolean;
+  ativo?: boolean;
+  destaque?: boolean;
+}) {
   return (
     <button
       type="button"
       {...resto}
       disabled={disabled === true || ocupado}
-      className={`botao ${ativo ? "ativo" : ""} ${className}`}
+      className={`botao ${ativo ? "ativo" : ""} ${destaque ? "destaque" : ""} ${className}`}
     >
       {ocupado ? "Aguarde…" : children}
     </button>

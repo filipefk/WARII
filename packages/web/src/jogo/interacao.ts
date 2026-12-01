@@ -552,7 +552,8 @@ export function cliqueNoMapa(etapa: Etapa, t: T): Efeito | null {
     case "reforco":
       return umClique(t, etapa.territorio, etapa.opcoes);
     case "aereo":
-      return umClique(t, etapa.alvo, etapa.opcoes);
+      // Clicar num território que não pode ser alvo desfaz o alvo escolhido.
+      return umClique(t, etapa.alvo, etapa.opcoes) ?? { tipo: "destino", territorio: null };
     case "terrestre":
       return doisCliques(t, etapa.origem, etapa.alvo, etapa.origens, etapa.opcoes);
     case "deslocar":
@@ -740,8 +741,10 @@ export function explicarInvalido(
   return null;
 }
 
-// Origem e destino já escolhidos numa etapa de dois cliques.
+// Escolha completa que um clique fora dos territórios desfaz: origem e destino numa etapa de dois
+// cliques, ou o alvo do ataque aéreo.
 export function parCompleto(etapa: Etapa): boolean {
+  if (etapa.tipo === "aereo") return etapa.alvo !== null;
   const e = escolhaDaEtapa(etapa);
   return e !== null && e.origem !== null && e.destino !== null;
 }

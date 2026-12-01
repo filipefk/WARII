@@ -185,6 +185,11 @@
     opacity: var(--opacidade-desabilitado);
     cursor: default;
   }
+  /* Ação principal da etapa, como o "Criar nova partida": borda âmbar de 2px e texto âmbar em
+     negrito, sem preencher (desabilitado volta ao comum). */
+  .botao.destaque:not(:disabled) {
+    @apply border-2 border-accent text-destaque text-accent;
+  }
   /* Aba ou filtro ativo (componente Abas). */
   .botao.ativo {
     @apply border-accent bg-accent text-on-accent;
