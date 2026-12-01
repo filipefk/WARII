@@ -9,8 +9,6 @@ const seguro = (s: string) => s.replace(/\W/g, "");
 export const idParte = (t: TerritorioId, i: number) => `geo-${t}-${i}`;
 export const idRecorteParte = (t: TerritorioId, i: number) => `geo-recorte-${t}-${i}`;
 export const idPais = (pais: string) => `geo-pais-${seguro(pais)}`;
-export const idContornoPais = (pais: string) => `geo-contorno-${seguro(pais)}`;
-export const idRecorteFronteira = (i: number) => `geo-fronteira-${i}`;
 
 export const ID_CARTA_VERMELHO = "carta-vermelho";
 export const ID_CARTA_MIOLO = "carta-miolo";
@@ -40,12 +38,7 @@ export function DefsDoJogo({ geografia }: { geografia: Geografia }) {
     <svg aria-hidden="true" width="0" height="0" className="absolute h-0 w-0 overflow-hidden">
       <defs>
         {Object.entries(geografia.paisesDivididos).map(([pais, d]) => (
-          <g key={pais}>
-            <path id={idPais(pais)} d={d} vectorEffect="non-scaling-stroke" />
-            <clipPath id={idContornoPais(pais)}>
-              <use href={`#${idPais(pais)}`} />
-            </clipPath>
-          </g>
+          <path key={pais} id={idPais(pais)} d={d} vectorEffect="non-scaling-stroke" />
         ))}
         {IDS_TERRITORIOS.map((t) =>
           geografia.territorios[t].partes.map((parte, i) =>
@@ -62,13 +55,6 @@ export function DefsDoJogo({ geografia }: { geografia: Geografia }) {
               </clipPath>
             ),
           ),
-        )}
-        {geografia.fronteiras.map((f, i) =>
-          f.recorte ? (
-            <clipPath key={i} id={idRecorteFronteira(i)}>
-              <path d={f.recorte} />
-            </clipPath>
-          ) : null,
         )}
 
         {/* Volume do selo de exércitos (componente MarcadorTerritorio): luz no alto à esquerda e

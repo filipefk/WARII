@@ -31,12 +31,10 @@ export interface GeografiaTerritorio {
   readonly tom: number;
 }
 
-// Fronteiras do desenho (não as das regras). `recorte`: caminho do <clipPath>;
-// `recortePais`: recortar pelo contorno do país dividido de mesmo nome.
+// Fronteiras do desenho (não as das regras), já recortadas pelo script: sem <clipPath>, que o
+// Chrome perde com zoom alto.
 export interface TracoFronteira {
   readonly d: string;
-  readonly recorte?: string;
-  readonly recortePais?: string;
 }
 
 export interface RotaMaritima {

@@ -36,6 +36,7 @@
   --color-board-frame: #120a06;
   --color-board-rings: #ffb38a;
   --color-map-border: #fff6ea;
+  --color-map-border-contorno: #1a1410;
   --color-map-land: #8f857c;
   --color-route: #ffffff;
   --color-label-halo: rgba(30, 15, 8, 0.85);
@@ -267,6 +268,16 @@
   }
   .mapa-territorio.esmaecido {
     opacity: var(--opacidade-esmaecido);
+  }
+  /* Contorno escuro por baixo da fronteira clara: legível sobre branco, amarelo e preto. */
+  .mapa-fronteiras-contorno path {
+    fill: none;
+    stroke: var(--color-map-border-contorno);
+    stroke-width: 2.8;
+    stroke-linejoin: round;
+    opacity: 0.55;
+    pointer-events: none;
+    vector-effect: non-scaling-stroke;
   }
   .mapa-fronteiras path {
     fill: none;

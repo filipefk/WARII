@@ -661,6 +661,75 @@ const d = (geo) => compactar(caminho(geo) ?? "");
 const dPoligono = (poli) =>
   compactar("M" + poli.map((ll) => projetar(ll).join(",")).join("L") + "Z");
 
+// Recorte de linhas por polígonos feito aqui, e não com <clipPath> no navegador: o Chrome perde o
+// recorte de traços com zoom alto e as fronteiras dos países divididos sumiam.
+
+// Caminho absoluto só de M/L/Z (o do geoPath) → linhas; o Z fecha a linha no ponto inicial.
+function linhasDoCaminho(texto) {
+  const linhas = [];
+  let atual = null;
+  for (const [, comando, args] of texto.matchAll(/([MLZ])([^MLZ]*)/g)) {
+    if (comando === "Z") {
+      if (atual && atual.length > 1) atual.push(atual[0]);
+      continue;
+    }
+    const p = args.split(",").map(Number);
+    if (comando === "M") linhas.push((atual = [p]));
+    else atual.push(p);
+  }
+  return linhas;
+}
+const linhasDoPoligono = (poli) => [[...poli.map(projetar), projetar(poli[0])]];
+
+// Dentro pela regra par-ímpar sobre todos os anéis (buracos e ilhas inclusive).
+const dentroDosAneis = (aneis, p) =>
+  aneis.reduce((impar, anel) => (polygonContains(anel, p) ? !impar : impar), false);
+
+// Parâmetros (0..1) em que o segmento ab cruza as arestas dos anéis.
+function cortes(a, b, aneis) {
+  const ts = [];
+  const rx = b[0] - a[0];
+  const ry = b[1] - a[1];
+  for (const anel of aneis)
+    for (let i = 0; i < anel.length; i++) {
+      const c = anel[i];
+      const e = anel[(i + 1) % anel.length];
+      const sx = e[0] - c[0];
+      const sy = e[1] - c[1];
+      const den = rx * sy - ry * sx;
+      if (den === 0) continue;
+      const t = ((c[0] - a[0]) * sy - (c[1] - a[1]) * sx) / den;
+      const u = ((c[0] - a[0]) * ry - (c[1] - a[1]) * rx) / den;
+      if (t > 0 && t < 1 && u >= 0 && u <= 1) ts.push(t);
+    }
+  return ts.toSorted((x, y) => x - y);
+}
+
+// Os trechos das linhas que ficam dentro dos anéis.
+function recortarLinhas(linhas, aneis) {
+  const saidaLinhas = [];
+  for (const linha of linhas) {
+    let atual = null;
+    for (let i = 0; i + 1 < linha.length; i++) {
+      const a = linha[i];
+      const b = linha[i + 1];
+      const ts = [0, ...cortes(a, b, aneis), 1];
+      for (let j = 0; j + 1 < ts.length; j++) {
+        const em = (t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+        const meio = em((ts[j] + ts[j + 1]) / 2);
+        if (dentroDosAneis(aneis, meio)) {
+          if (!atual) saidaLinhas.push((atual = [em(ts[j])]));
+          atual.push(em(ts[j + 1]));
+        } else atual = null;
+      }
+    }
+  }
+  return saidaLinhas;
+}
+
+const dDasLinhas = (linhas) =>
+  compactar(linhas.map((l) => "M" + l.map((p) => p.join(",")).join("L")).join(""));
+
 const resposta = await fetch(URL_DADOS);
 if (!resposta.ok) throw new Error(`falha ao baixar o mapa: ${resposta.status}`);
 const topo = await resposta.json();
@@ -815,24 +884,29 @@ saida.fronteiras.push({
 });
 for (const [pg, regioes] of paisesDivididos) {
   const nome = pg.properties.name;
-  // Contorno e fronteiras externas do país dividido, só dentro das regiões usadas.
+  const aneisDasRegioes = regioes.map((r) => linhasDoPoligono(r.poly)[0]);
+  // Contorno e fronteiras externas do país dividido, só dentro das regiões usadas. As regiões de um
+  // país não se sobrepõem, então a par-ímpar sobre elas é a união.
+  const contorno = mesh(topo, paises, (a, b) => {
+    if (a === b) return a === pg;
+    if (a !== pg && b !== pg) return false;
+    const outro = a === pg ? b : a;
+    if (paresIguais.has(chaveDoPar(nome, outro.properties.name))) return false;
+    if (ehDividido(outro) && outro.properties.name < nome) return false;
+    return true;
+  });
   saida.fronteiras.push({
-    d: d(
-      mesh(topo, paises, (a, b) => {
-        if (a === b) return a === pg;
-        if (a !== pg && b !== pg) return false;
-        const outro = a === pg ? b : a;
-        if (paresIguais.has(chaveDoPar(nome, outro.properties.name))) return false;
-        if (ehDividido(outro) && outro.properties.name < nome) return false;
-        return true;
-      }),
-    ),
-    recorte: regioes.map((r) => dPoligono(r.poly)).join(""),
+    d: dDasLinhas(recortarLinhas(linhasDoCaminho(caminho(contorno) ?? ""), aneisDasRegioes)),
   });
   // Linhas de corte entre os pedaços, só dentro do país.
+  const aneisDoPais = linhasDoCaminho(caminho(feature(topo, pg)) ?? "");
   saida.fronteiras.push({
-    d: regioes.map((r) => dPoligono(r.poly)).join(""),
-    recortePais: nome,
+    d: dDasLinhas(
+      recortarLinhas(
+        regioes.flatMap((r) => linhasDoPoligono(r.poly)),
+        aneisDoPais,
+      ),
+    ),
   });
 }
 

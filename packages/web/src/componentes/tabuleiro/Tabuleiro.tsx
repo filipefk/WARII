@@ -27,7 +27,7 @@ import { chaveDaRota, type Geografia } from "../../mapa/geografia";
 import { TONS } from "../../ui/cores";
 import { corClareadaDoContinente, corDoTerritorio } from "../../ui/tokens";
 import { BaseAerea } from "./BaseAerea";
-import { idContornoPais, idRecorteFronteira, UsoDaParte } from "./DefsDoJogo";
+import { UsoDaParte } from "./DefsDoJogo";
 import { ID_RELEVO_BASE } from "./BaseAerea";
 import { MarcadorTerritorio } from "./MarcadorTerritorio";
 import { Caca3D, ID_VOLUME_CACA } from "./pecas";
@@ -295,6 +295,10 @@ export function Tabuleiro({
       }),
     [geografia],
   );
+  const tracosDeFronteira = useMemo(
+    () => geografia.fronteiras.map((f, i) => <path key={i} d={f.d} />),
+    [geografia],
+  );
 
   const realcados = new Set<TerritorioId>(marcados);
   if (selecionado) realcados.add(selecionado);
@@ -454,23 +458,12 @@ export function Tabuleiro({
               })}
             </g>
 
-            <g className="mapa-fronteiras">
-              {geografia.fronteiras.map((f, i) => {
-                const caminho = (
-                  <path
-                    d={f.d}
-                    clipPath={f.recorte ? `url(#${idRecorteFronteira(i)})` : undefined}
-                  />
-                );
-                return f.recortePais ? (
-                  <g key={i} clipPath={`url(#${idContornoPais(f.recortePais)})`}>
-                    {caminho}
-                  </g>
-                ) : (
-                  <g key={i}>{caminho}</g>
-                );
-              })}
+            {/* Contorno duplo: traço escuro largo por baixo do claro fino, para a fronteira
+                aparecer sobre qualquer cor de dono (branco e amarelo inclusive). */}
+            <g className="mapa-fronteiras-contorno" aria-hidden="true">
+              {tracosDeFronteira}
             </g>
+            <g className="mapa-fronteiras">{tracosDeFronteira}</g>
           </Copias>
         </g>
       </g>
