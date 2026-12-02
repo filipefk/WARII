@@ -16,7 +16,6 @@ import type { Geografia } from "../../mapa/geografia";
 import { NOMES_FASES, textoDoEvento } from "../../ui/textosEventos";
 import { Avatar } from "../Avatar";
 import { CorJogador, Presenca } from "../basicos";
-import { CartaAmpliavel } from "../tabuleiro/CartaAmpliavel";
 import { CartaObjetivo } from "../tabuleiro/CartaObjetivo";
 import { CartaTroca } from "../tabuleiro/CartaTroca";
 import { LogDetalhado } from "./LogDetalhado";
@@ -272,28 +271,31 @@ export function MinhasCartas({
       {cartas.length === 0 ? (
         <p className="dica">Nenhuma carta. Conquiste um território na vez para comprar.</p>
       ) : (
-        <div className="flex flex-wrap gap-espaco-2">
+        <div className="flex flex-wrap gap-x-espaco-6 gap-y-[18px]">
           {cartas.map((id) => {
             const carta = cartaDeTroca(id);
             if (!carta) return null;
-            const peca = (
-              <CartaTroca
-                key={id}
-                carta={carta}
-                geografia={geografia}
-                largura={70}
-                marcada={marcadas.includes(id)}
-                {...(onAlternar && { onClick: () => onAlternar(id) })}
-              />
-            );
-            // Só para ver (sem marcar): aproxima no hover e amplia no clique.
-            if (onAlternar) return peca;
-            const rotulo =
-              carta.tipo === "numerica" ? `carta +${carta.valor}` : `carta ${carta.nome}`;
+            if (onAlternar)
+              return (
+                <CartaTroca
+                  key={id}
+                  carta={carta}
+                  geografia={geografia}
+                  largura={70}
+                  marcada={marcadas.includes(id)}
+                  onClick={() => onAlternar(id)}
+                />
+              );
+            // Só para ver (sem marcar): o tamanho e o hover da galeria.
             return (
-              <CartaAmpliavel key={id} rotulo={rotulo}>
-                {peca}
-              </CartaAmpliavel>
+              <div key={id} className="galeria-carta">
+                <CartaTroca
+                  carta={carta}
+                  geografia={geografia}
+                  largura={118}
+                  marcada={marcadas.includes(id)}
+                />
+              </div>
             );
           })}
         </div>
@@ -308,10 +310,8 @@ export function MeuObjetivo({ visao }: { visao: VisaoPartida }) {
   const trocado = meu.objetivoOriginalId !== null && meu.objetivoOriginalId !== meu.objetivoId;
   return (
     <Bloco titulo="Meu objetivo">
-      <div className="w-fit">
-        <CartaAmpliavel rotulo="meu objetivo">
-          <CartaObjetivo id={meu.objetivoId} largura={170} />
-        </CartaAmpliavel>
+      <div className="galeria-objetivo mx-auto w-fit">
+        <CartaObjetivo id={meu.objetivoId} />
       </div>
       {trocado && (
         <p className="dica mt-espaco-2">

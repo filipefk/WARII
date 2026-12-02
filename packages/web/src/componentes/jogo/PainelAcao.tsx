@@ -963,7 +963,7 @@ export function ConflitoTerrestre({
           </Dica>
         )}
         <Linha>
-          <Botao disabled={ctx.ocupado} onClick={encerrar}>
+          <Botao destaque disabled={ctx.ocupado} onClick={encerrar}>
             Fechar o combate
           </Botao>
         </Linha>

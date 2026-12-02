@@ -294,7 +294,9 @@ export function JanelaDeCombate({
                 {espera && <p className="dica">{espera}</p>}
                 {onFechar ? (
                   <div className="mt-espaco-3 flex flex-wrap gap-espaco-2">
-                    <Botao onClick={onFechar}>Fechar</Botao>
+                    <Botao destaque onClick={onFechar}>
+                      Fechar
+                    </Botao>
                   </div>
                 ) : (
                   combate.tipo === "aereo" &&

@@ -90,6 +90,7 @@ Monorepo **TypeScript** com **pnpm workspaces** (Node 24, pnpm 11). Um único re
 
 ## Testes no navegador
 
+- **Nunca verificar no navegador automaticamente**: sempre confirmar com o usuário antes de abrir o navegador para testar ou conferir uma alteração.
 - Antes de testar no navegador, verificar se já há uma instância ativa nas portas **5173** (front) e **3000** (servidor); se houver, usar essas.
 - Se o Claude Code subir uma instância para testar no navegador, deve derrubá-la ao final dos testes.
 

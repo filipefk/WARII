@@ -333,9 +333,17 @@ export function TelaDoJogo({ partidaId, lobby, presenca, jogo }: Props) {
         />
       )}
       {janela === "cartas" && (
-        <Modal titulo="Minhas cartas e objetivo" estreito onFechar={() => setJanela(null)}>
-          <MinhasCartas visao={visao} geografia={geografia} marcadas={cartasMarcadas} />
-          <MeuObjetivo visao={visao} />
+        <Modal
+          titulo="Minhas cartas e objetivo"
+          estreito
+          larguraEstreita="max-w-[740px]"
+          onFechar={() => setJanela(null)}
+        >
+          {/* Folga para o aumento de 1,45× no hover não ser cortado pelas bordas da janela. */}
+          <div className="px-espaco-8 pb-[50px]">
+            <MinhasCartas visao={visao} geografia={geografia} marcadas={cartasMarcadas} />
+            <MeuObjetivo visao={visao} />
+          </div>
         </Modal>
       )}
       {janela === "guia" && (

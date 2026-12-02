@@ -41,15 +41,19 @@ function Conteudo({ id }: { id: string }) {
     const [principal, ...resto] = obj.texto.split(". ");
     const palavras = (principal ?? "").split(" ");
     const cor = palavras.pop();
+    // O nome da cor vem na própria cor; o preto, sobre o fundo escuro da carta, ganha um halo claro.
+    const halo =
+      destruir.cor === "preto"
+        ? "0 0 1px var(--color-route), 0 0 2px var(--color-route), 0 0 3px var(--color-route)"
+        : undefined;
     return (
       <>
         <span>
-          {palavras.join(" ")} <b className="font-extrabold">{cor}</b>
+          {palavras.join(" ")}{" "}
+          <b className="font-extrabold" style={{ color: TONS[destruir.cor].fundo, textShadow: halo }}>
+            {cor}
+          </b>
         </span>
-        <span
-          className="my-1.5 block h-[30px] w-[30px] rounded-raio-circulo border-2 shadow-sombra-ficha"
-          style={{ background: TONS[destruir.cor].fundo, borderColor: "var(--color-route)" }}
-        />
         <small className="mt-2 block text-[10.5px] leading-[1.3] text-objetivo-legenda">
           {resto.join(". ")}
         </small>

@@ -139,9 +139,12 @@ function Objetivos() {
         Cada jogador recebe uma carta secreta no início. "Maioria" segue a tabela de bônus por
         continente.
       </p>
-      <div className="grid grid-cols-[repeat(auto-fill,minmax(170px,1fr))] gap-espaco-7">
+      {/* Folga nas laterais e embaixo para o aumento de 1,45× do hover não ser cortado. */}
+      <div className="grid grid-cols-[repeat(auto-fill,minmax(170px,1fr))] justify-items-center gap-espaco-7 px-[24px] pb-[48px]">
         {OBJETIVOS.map((o) => (
-          <CartaObjetivo key={o.id} id={o.id} />
+          <div key={o.id} className="galeria-objetivo">
+            <CartaObjetivo id={o.id} />
+          </div>
         ))}
       </div>
     </section>
