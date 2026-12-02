@@ -374,7 +374,8 @@ export function LogDaPartida({
 }: {
   eventos: readonly Evento[];
   mesa: Mesa;
-  partidaId: string;
+  // Sem partida (simulação do tabuleiro de ambientação), não há log detalhado.
+  partidaId?: string;
 }) {
   const [detalhado, setDetalhado] = useState(false);
   return (
@@ -393,12 +394,16 @@ export function LogDaPartida({
             ))}
         </ol>
       )}
-      <p className="mt-espaco-3">
-        <button type="button" className="link" onClick={() => setDetalhado(true)}>
-          Log detalhado
-        </button>
-      </p>
-      {detalhado && <LogDetalhado partidaId={partidaId} onFechar={() => setDetalhado(false)} />}
+      {partidaId !== undefined && (
+        <p className="mt-espaco-3">
+          <button type="button" className="link" onClick={() => setDetalhado(true)}>
+            Log detalhado
+          </button>
+        </p>
+      )}
+      {detalhado && partidaId !== undefined && (
+        <LogDetalhado partidaId={partidaId} onFechar={() => setDetalhado(false)} />
+      )}
     </Bloco>
   );
 }

@@ -16,11 +16,7 @@ import {
   PainelVagos,
   PainelVez,
 } from "../componentes/jogo/Paineis";
-import {
-  type AnimacoesDoMapa,
-  combateNaTela,
-  JanelaDeCombate,
-} from "../componentes/jogo/JanelaDeCombate";
+import { combateNaTela, JanelaDeCombate } from "../componentes/jogo/JanelaDeCombate";
 import { BandejaDeCartas } from "../componentes/jogo/BandejaDeCartas";
 import { AvioesRecebidos } from "../componentes/jogo/AvioesRecebidos";
 import { useAvisoUnico } from "../componentes/jogo/avisoUnico";
@@ -35,6 +31,7 @@ import { Galeria } from "../componentes/guia/Galeria";
 import { GuiaDeRegras } from "../componentes/guia/GuiaDeRegras";
 import { DefsDoJogo } from "../componentes/tabuleiro/DefsDoJogo";
 import { Tabuleiro } from "../componentes/tabuleiro/Tabuleiro";
+import { animacoesDoMapa } from "../jogo/animacoes";
 import { useEnviarAcao } from "../jogo/enviarAcao";
 import { useTransmitirEscolha } from "../jogo/escolhaAoVivo";
 import { eu } from "../jogo/previa";
@@ -171,78 +168,7 @@ export function TelaDoJogo({ partidaId, lobby, presenca, jogo }: Props) {
   const fim = visao.fase === "FIM";
   // Espectador não tem mão nem objetivo.
   const minhasCartas = eu(visao)?.cartas;
-  // Fim de ataque aéreo no último lote: os sobreviventes voltam voando para a base.
-  const encerrado = jogo?.ultimos.find((e) => e.tipo === "ataqueAereoEncerrado");
-  const iniciado = jogo?.ultimos.find((e) => e.tipo === "ataqueAereoIniciado");
-  const ciclo = jogo?.ultimos.find((e) => e.tipo === "cicloAereo");
-  const antiaereo = jogo?.ultimos.find((e) => e.tipo === "antiaereoRolado");
-  const assentoDoAtacante = encerrado
-    ? visao.jogadores.findIndex((j) => j.id === encerrado.jogador)
-    : -1;
-  const atacante = visao.jogadores[assentoDoAtacante];
-  // Perdas do último lote: os bombardeiros caem quando o defensor rola a antiaérea e os exércitos
-  // quando o atacante rola o ataque (cada um num lote). Se o ataque começou neste lote, espera a
-  // esquadrilha chegar: 1,5 s no voo ou 1,37 s na ida e volta (ataque que já acabou).
-  const perdas =
-    antiaereo?.tipo === "antiaereoRolado"
-      ? {
-          jogador: antiaereo.jogador,
-          alvo: antiaereo.alvo,
-          avioes: antiaereo.bombardeirosAbatidos,
-          exercitos: 0,
-        }
-      : ciclo?.tipo === "cicloAereo"
-        ? {
-            jogador: ciclo.jogador,
-            alvo: ciclo.alvo,
-            avioes: ciclo.dadoAtaque === null ? ciclo.bombardeirosAbatidos : 0,
-            exercitos: ciclo.exercitosAbatidos,
-          }
-        : null;
-  const atacanteDoCiclo = perdas ? visao.jogadores.findIndex((j) => j.id === perdas.jogador) : -1;
-  const explosoes =
-    perdas && atacanteDoCiclo >= 0 && (perdas.avioes > 0 || perdas.exercitos > 0)
-      ? {
-          seq: jogo?.seqEventos ?? 0,
-          base: atacanteDoCiclo,
-          alvo: perdas.alvo,
-          restantes:
-            visao.turno.ataqueAereo?.emCombate ??
-            (encerrado?.tipo === "ataqueAereoEncerrado" ? encerrado.sobreviventes : 0),
-          avioes: perdas.avioes,
-          exercitos: perdas.exercitos,
-          atraso: iniciado ? (encerrado ? 1370 : 1500) : 0,
-        }
-      : null;
-  const volta =
-    encerrado?.tipo === "ataqueAereoEncerrado" &&
-    (encerrado.sobreviventes > 0 || iniciado) &&
-    atacante
-      ? {
-          base: assentoDoAtacante,
-          cor: atacante.cor,
-          alvo: encerrado.alvo,
-          bombardeiros: encerrado.sobreviventes,
-          seq: jogo?.seqEventos ?? 0,
-          saida:
-            iniciado?.tipo === "ataqueAereoIniciado" ? iniciado.daBase + iniciado.daCaixa : null,
-        }
-      : null;
-
-  const animacoes: AnimacoesDoMapa = {
-    voo:
-      visao.turno.ataqueAereo && mesa.jogadorDaVez
-        ? {
-            base: visao.vez,
-            cor: mesa.jogadorDaVez.cor,
-            alvo: visao.turno.ataqueAereo.alvo,
-            bombardeiros: visao.turno.ataqueAereo.emCombate,
-            abatidosNaChegada: iniciado && perdas ? perdas.avioes : 0,
-          }
-        : null,
-    volta,
-    explosoes,
-  };
+  const animacoes = animacoesDoMapa(visao, jogo, mesa);
   const combate = interrompida ? null : combateNaTela(visao, jogo);
   // Só o atacante fecha a janela: o terrestre ao encerrar o ataque (ação), o aéreo ao fechar o
   // resultado — que segue na escolha transmitida e some para toda a mesa.

@@ -1,14 +1,16 @@
 // Tabuleiro de ambientação (/tabuleiro), aberto pela tela de partidas: o mesmo mapa e o mesmo
 // painel lateral da tela do jogo, sem partida, peças nem jogadores. Serve para conhecer o mapa,
-// conferir fronteiras e ler as regras, as cartas e os dados (com os parâmetros padrão).
+// conferir fronteiras e ler as regras, as cartas e os dados (com os parâmetros padrão). O botão
+// "Simular jogo" toca uma vez de jogo roteirizada (SimulacaoDoJogo) e volta ao mapa vazio.
 import { type TerritorioId, vizinhos } from "@warii/engine";
 import { useMemo, useState } from "react";
 import { Link } from "react-router";
-import { Aviso, BotaoIcone, Carregando } from "../componentes/basicos";
+import { Aviso, Botao, BotaoIcone, Carregando } from "../componentes/basicos";
 import { Galeria } from "../componentes/guia/Galeria";
 import { GuiaDeRegras } from "../componentes/guia/GuiaDeRegras";
 import { InfoTerritorio } from "../componentes/jogo/InfoTerritorio";
 import { Bloco } from "../componentes/jogo/Paineis";
+import { SimulacaoDoJogo } from "../componentes/jogo/SimulacaoDoJogo";
 import { DefsDoJogo } from "../componentes/tabuleiro/DefsDoJogo";
 import { Tabuleiro } from "../componentes/tabuleiro/Tabuleiro";
 import { visaoDeExemplo } from "../jogo/visaoDeExemplo";
@@ -25,6 +27,7 @@ export function TabuleiroLivre() {
   const usuario = useSessao((s) => s.usuario);
   const [selecionado, setSelecionado] = useState<TerritorioId | null>(null);
   const [janela, setJanela] = useState<"galeria" | "guia" | null>(null);
+  const [simulando, setSimulando] = useState(false);
   // As fronteiras do território escolhido ficam realçadas no mapa.
   const marcados = useMemo(
     () => (selecionado ? vizinhos(selecionado) : new Set<TerritorioId>()),
@@ -33,6 +36,7 @@ export function TabuleiroLivre() {
 
   if (erro) return <Aviso>{erro}</Aviso>;
   if (!geografia) return <Carregando texto="Carregando o tabuleiro…" />;
+  if (simulando) return <SimulacaoDoJogo geografia={geografia} onFim={() => setSimulando(false)} />;
 
   return (
     // Mesmo arranjo da tela do jogo: no desktop o mapa ocupa a altura da janela e o painel rola.
@@ -58,6 +62,22 @@ export function TabuleiroLivre() {
         <Bloco titulo="Território">
           <InfoTerritorio territorio={selecionado} visao={visao} />
         </Bloco>
+
+        <div className="mt-5">
+          <Botao
+            destaque
+            onClick={() => {
+              setSelecionado(null);
+              setSimulando(true);
+            }}
+          >
+            Simular jogo
+          </Botao>
+          <p className="dica mt-espaco-2">
+            Mostra uma vez de jogo numa partida de 6 jogadores: cartas, ataque aéreo, ataque
+            terrestre e conquista.
+          </p>
+        </div>
 
         <div className="mt-5 flex flex-wrap gap-espaco-2">
           <BotaoIcone dica="Regras" onClick={() => setJanela("guia")}>

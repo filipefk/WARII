@@ -50,6 +50,44 @@ const TEM_COMBATE = (e: Evento) =>
   e.tipo === "antiaereoRolado" ||
   e.tipo === "cicloAereo";
 
+// Jogo recém-recebido por inteiro (`estado`): sem eventos nem avisos.
+export function jogoInicial(visao: VisaoPartida, seq: number): JogoRecebido {
+  return {
+    visao,
+    seq,
+    eventos: [],
+    seqEventos: 0,
+    ultimos: [],
+    combate: null,
+    fimDaVez: null,
+    inicioDaVez: null,
+    herdadas: null,
+    cartasUsadas: null,
+  };
+}
+
+// Junta um lote de eventos ao jogo (o lote precisa ser o seguinte ao último: seq = jogo.seq + 1).
+// Também usada pela simulação do tabuleiro de ambientação.
+export function acumularEventos(
+  jogo: JogoRecebido,
+  eventos: Evento[],
+  visao: VisaoPartida,
+  seq: number,
+): JogoRecebido {
+  return {
+    visao,
+    seq,
+    eventos: [...jogo.eventos, ...eventos].slice(-MAXIMO_EVENTOS_GUARDADOS),
+    seqEventos: seq,
+    ultimos: eventos,
+    combate: eventos.some(TEM_COMBATE) ? { seq, eventos } : jogo.combate,
+    fimDaVez: cartasDoFimDaVez(jogo.visao, eventos, seq) ?? jogo.fimDaVez,
+    inicioDaVez: avioesRecebidos(visao, eventos, seq) ?? jogo.inicioDaVez,
+    herdadas: cartasHerdadas(visao, eventos, seq) ?? jogo.herdadas,
+    cartasUsadas: eventos.some(USOU_CARTAS) ? { seq, eventos } : jogo.cartasUsadas,
+  };
+}
+
 export interface DadosPartida {
   lobby: PartidaLobbyDto | null;
   presenca: string[];
@@ -101,44 +139,11 @@ export const usePartidas = create<EstadoPartidas>()((set, get) => {
     gravarLobby: (lobby) => alterar(lobby.id, { lobby }),
     gravarPresenca: (partidaId, presenca) => alterar(partidaId, { presenca }),
     gravarEscolha: (partidaId, escolha) => alterar(partidaId, { escolha }),
-    gravarEstado: (partidaId, visao, seq) =>
-      alterar(partidaId, {
-        jogo: {
-          visao,
-          seq,
-          eventos: [],
-          seqEventos: 0,
-          ultimos: [],
-          combate: null,
-          fimDaVez: null,
-          inicioDaVez: null,
-          herdadas: null,
-          cartasUsadas: null,
-        },
-      }),
+    gravarEstado: (partidaId, visao, seq) => alterar(partidaId, { jogo: jogoInicial(visao, seq) }),
     gravarEventos(partidaId, eventos, visao, seq) {
       const jogo = get().porId[partidaId]?.jogo;
       if (!jogo || seq !== jogo.seq + 1) return false;
-      const todos = [...jogo.eventos, ...eventos].slice(-MAXIMO_EVENTOS_GUARDADOS);
-      const combate = eventos.some(TEM_COMBATE) ? { seq, eventos } : jogo.combate;
-      const fimDaVez = cartasDoFimDaVez(jogo.visao, eventos, seq) ?? jogo.fimDaVez;
-      const inicioDaVez = avioesRecebidos(visao, eventos, seq) ?? jogo.inicioDaVez;
-      const herdadas = cartasHerdadas(visao, eventos, seq) ?? jogo.herdadas;
-      const cartasUsadas = eventos.some(USOU_CARTAS) ? { seq, eventos } : jogo.cartasUsadas;
-      alterar(partidaId, {
-        jogo: {
-          visao,
-          seq,
-          eventos: todos,
-          seqEventos: seq,
-          ultimos: eventos,
-          combate,
-          fimDaVez,
-          inicioDaVez,
-          herdadas,
-          cartasUsadas,
-        },
-      });
+      alterar(partidaId, { jogo: acumularEventos(jogo, eventos, visao, seq) });
       return true;
     },
     marcarRemovido: (partidaId) => alterar(partidaId, { removido: true }),
