@@ -6,10 +6,13 @@ import {
   CONTINENTES,
   type Evento,
   IDS_CONTINENTES,
+  IDS_TERRITORIOS,
   pendenteDeRecebimento,
+  territorio,
   type VisaoPartida,
 } from "@warii/engine";
 import { type ReactNode, useState } from "react";
+import { corDoContinente } from "../../ui/tokens";
 import { eu } from "../../jogo/previa";
 import { type Mesa, totaisPorJogador } from "../../jogo/mesa";
 import type { Geografia } from "../../mapa/geografia";
@@ -147,6 +150,48 @@ export function PainelRecebimento({ visao }: { visao: VisaoPartida }) {
           return n ? [<li key={c}>{`${n} só em ${CONTINENTES[c].nome}`}</li>] : [];
         })}
       </ul>
+    </Bloco>
+  );
+}
+
+// Territórios ainda sem dono durante a ocupação inicial, por continente.
+export function PainelVagos({ visao }: { visao: VisaoPartida }) {
+  if (visao.fase !== "PREP_OCUPACAO") return null;
+  const vagos = IDS_TERRITORIOS.filter((t) => visao.territorios[t].dono === null);
+  return (
+    <Bloco titulo={`Territórios vagos (${vagos.length})`}>
+      <div className="max-h-72 space-y-espaco-3 overflow-y-auto pr-espaco-1">
+        {IDS_CONTINENTES.flatMap((c) => {
+          const doContinente = vagos.filter((t) => territorio(t).continente === c);
+          if (doContinente.length === 0) return [];
+          return [
+            <div key={c}>
+              <p className="dica flex items-center gap-espaco-2">
+                <span
+                  className="inline-block h-2.5 w-2.5 rounded-raio-circulo"
+                  style={{ background: corDoContinente(c) }}
+                />
+                {CONTINENTES[c].nome} ({doContinente.length})
+              </p>
+              <ul className="mt-espaco-1 flex flex-wrap gap-x-espaco-4 gap-y-espaco-1">
+                {doContinente.map((t) => {
+                  const dados = territorio(t);
+                  return (
+                    <li key={t} className="flex items-center gap-espaco-1">
+                      {dados.nome}
+                      {dados.centroEstrategico && (
+                        <span className="tag" title="Centro estratégico">
+                          CE
+                        </span>
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>,
+          ];
+        })}
+      </div>
     </Bloco>
   );
 }

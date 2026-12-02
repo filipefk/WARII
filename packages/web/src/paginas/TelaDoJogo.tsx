@@ -13,6 +13,7 @@ import {
   MinhasCartas,
   PainelMesa,
   PainelRecebimento,
+  PainelVagos,
   PainelVez,
 } from "../componentes/jogo/Paineis";
 import {
@@ -264,6 +265,7 @@ export function TelaDoJogo({ partidaId, lobby, presenca, jogo }: Props) {
           selecionado={selecionado}
           marcados={destaques.marcados}
           opcoes={destaques.opcoes}
+          destacarVagos={visao.fase === "PREP_OCUPACAO" && !interrompida}
           voo={animacoes.voo}
           volta={animacoes.volta}
           explosoes={animacoes.explosoes}
@@ -302,6 +304,8 @@ export function TelaDoJogo({ partidaId, lobby, presenca, jogo }: Props) {
             envio={{ ocupado, erro: erroAcao, enviar }}
           />
         )}
+
+        {!interrompida && <PainelVagos visao={visao} />}
 
         <PainelRecebimento visao={visao} />
 

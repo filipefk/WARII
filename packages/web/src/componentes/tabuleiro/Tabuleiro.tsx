@@ -79,6 +79,8 @@ interface Props {
   marcados?: ReadonlySet<TerritorioId>;
   // Quando definido, só estes respondem ao clique como opção; os demais ficam esmaecidos.
   opcoes?: ReadonlySet<TerritorioId> | null;
+  // Ocupação inicial: o nome dos territórios sem dono fica em destaque.
+  destacarVagos?: boolean;
   voo?: VooNoMapa | null;
   // Fim do ataque aéreo: os sobreviventes voltam do alvo para a base (`seq` identifica o lote).
   // `saida` = bombardeiros que partiram, quando o ataque começou e acabou no mesmo lote: aí a
@@ -218,6 +220,7 @@ export function Tabuleiro({
   selecionado = null,
   marcados,
   opcoes = null,
+  destacarVagos = false,
   voo = null,
   volta = null,
   explosoes = null,
@@ -595,6 +598,7 @@ export function Tabuleiro({
                   centro={te.centroEstrategico}
                   dono={estado.dono}
                   exercitos={estado.exercitos}
+                  vago={destacarVagos && estado.dono === null}
                 />
               );
             })}

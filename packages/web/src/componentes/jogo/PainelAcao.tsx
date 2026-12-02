@@ -190,7 +190,9 @@ function BotoesDeCartas({ ctx }: { ctx: Contexto }) {
 
 // Linha separadora em relevo (sulco): o estilo groove escurece a metade de cima e clareia a de baixo.
 function Sulco() {
-  return <hr aria-hidden className="m-0 border-0 border-t-4 border-border [border-top-style:groove]" />;
+  return (
+    <hr aria-hidden className="m-0 border-0 border-t-4 border-border [border-top-style:groove]" />
+  );
 }
 
 // Na fase de ataque: "Encerrar ataques" leva ao deslocamento; "Encerrar jogada" passa a vez direto,
@@ -213,11 +215,7 @@ function EncerrarAtaques({ ctx }: { ctx: Contexto }) {
       <Sulco />
       <div className="py-espaco-3">
         <p className="dica">Quando quiser passar a vez para o próximo jogador clique em:</p>
-        <Botao
-          className="mt-espaco-1"
-          disabled={ctx.ocupado}
-          onClick={() => setConfirmando(true)}
-        >
+        <Botao className="mt-espaco-1" disabled={ctx.ocupado} onClick={() => setConfirmando(true)}>
           Encerrar jogada
         </Botao>
       </div>
@@ -1039,8 +1037,8 @@ function Corpo({ ctx, etapa }: { ctx: Contexto; etapa: Etapa }) {
     case "ocupar":
       return (
         <Dica>
-          Clique num território vago (os destacados) para ocupá-lo com 1 exército. Restam{" "}
-          {etapa.opcoes.size}.
+          Clique num território vago (os destacados; a lista está abaixo) para ocupá-lo com 1
+          exército. Restam {etapa.opcoes.size}.
         </Dica>
       );
     case "receber":

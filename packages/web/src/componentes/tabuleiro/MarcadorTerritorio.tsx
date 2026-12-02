@@ -16,6 +16,8 @@ interface Props {
   centro: boolean;
   dono: CorId | null;
   exercitos: number;
+  // Vago na ocupação inicial: o nome ganha destaque.
+  vago?: boolean;
 }
 
 // Ficha vista um pouco de cima: topo elíptico e lateral com espessura.
@@ -64,6 +66,7 @@ export function MarcadorTerritorio({
   centro,
   dono,
   exercitos,
+  vago = false,
 }: Props) {
   const yNome = dono ? y + 18 : y;
   const n = dono ? fichasDaPilha(exercitos) : 0;
@@ -71,7 +74,7 @@ export function MarcadorTerritorio({
   const yBase = y - 5;
   const yTopo = yBase - (n - 1) * ESPESSURA;
   return (
-    <g className="mapa-rotulo">
+    <g className={vago ? "mapa-rotulo vago" : "mapa-rotulo"}>
       {dono && (
         <g className="mapa-selo" data-marcador={id}>
           {Array.from({ length: n }, (_, k) => (

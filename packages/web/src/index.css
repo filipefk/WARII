@@ -336,6 +336,31 @@
     fill: var(--color-route);
     stroke-width: 3px;
   }
+  /* Território vago na ocupação inicial: nome mais forte, que alterna devagar entre o âmbar (com
+     brilho) e a cor normal do rótulo. */
+  .mapa-rotulo.vago .mapa-nome {
+    font-size: 13px;
+    font-weight: 800;
+    fill: var(--color-accent);
+    filter: drop-shadow(0 0 3px var(--color-accent));
+    animation: mapa-vago-cor 1.8s ease-in-out infinite;
+  }
+  @keyframes mapa-vago-cor {
+    0%,
+    100% {
+      fill: var(--color-accent);
+      filter: drop-shadow(0 0 3px var(--color-accent));
+    }
+    50% {
+      fill: var(--color-route);
+      filter: drop-shadow(0 0 0 transparent);
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .mapa-rotulo.vago .mapa-nome {
+      animation: none;
+    }
+  }
   .mapa-sub {
     font-size: 8.5px;
     font-weight: 600;
