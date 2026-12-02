@@ -17,6 +17,7 @@ interface EstadoSessao {
   sairDeTodas: () => Promise<void>;
   limpar: () => void;
   gravarAvatar: (avatar: VersaoAvatar) => void;
+  gravarNome: (nome: string) => void;
 }
 
 export const useSessao = create<EstadoSessao>()((set) => ({
@@ -62,6 +63,10 @@ export const useSessao = create<EstadoSessao>()((set) => ({
 
   gravarAvatar(avatar) {
     set((s) => (s.usuario ? { usuario: { ...s.usuario, avatar } } : {}));
+  },
+
+  gravarNome(nome) {
+    set((s) => (s.usuario ? { usuario: { ...s.usuario, nome } } : {}));
   },
 }));
 

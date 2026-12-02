@@ -24,6 +24,7 @@ export type EventoDeAuditoria =
   | "convite_enviado"
   | "avatar_definido"
   | "avatar_removido"
+  | "nome_trocado"
   | "partida_iniciada"
   | "partida_cancelada"
   | "partida_encerrada"

@@ -47,6 +47,9 @@ export const TrocarSenhaEntrada = z.object({
 });
 export type TrocarSenhaEntrada = z.infer<typeof TrocarSenhaEntrada>;
 
+export const TrocarNomeEntrada = z.object({ nome: esquemaNome });
+export type TrocarNomeEntrada = z.infer<typeof TrocarNomeEntrada>;
+
 export interface UsuarioDto {
   id: string;
   email: string;

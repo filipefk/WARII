@@ -2,6 +2,7 @@
 import type {
   DefinirSenhaEntrada,
   LoginEntrada,
+  TrocarNomeEntrada,
   TrocarSenhaEntrada,
   UsuarioDto,
   VersaoAvatar,
@@ -15,6 +16,8 @@ export const apiAuth = {
   definirSenha: (entrada: DefinirSenhaEntrada) =>
     requisitar<UsuarioDto>("POST", "/auth/senha/definir", entrada),
   trocarSenha: (entrada: TrocarSenhaEntrada) => requisitar<void>("PUT", "/auth/senha", entrada),
+  trocarNome: (entrada: TrocarNomeEntrada) =>
+    requisitar<{ nome: string }>("PUT", "/auth/nome", entrada),
   sairDeTodas: () => requisitar<void>("POST", "/auth/sair-de-todas"),
   definirAvatar: (imagem: string) =>
     requisitar<{ avatar: VersaoAvatar }>("PUT", "/auth/avatar", { imagem }),

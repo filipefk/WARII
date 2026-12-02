@@ -1,5 +1,5 @@
-// Conta do usuário: trocar a senha e encerrar as sessões em todos os dispositivos.
-import { TrocarSenhaEntrada } from "@warii/shared";
+// Conta do usuário: trocar o nome, o avatar e a senha e encerrar as sessões em todos os dispositivos.
+import { NOME_MAX, TrocarNomeEntrada, TrocarSenhaEntrada } from "@warii/shared";
 import { type FormEvent, useState } from "react";
 import { useNavigate } from "react-router";
 import { apiAuth } from "../api/auth";
@@ -74,6 +74,55 @@ function TrocarSenha() {
         )}
         <Botao type="submit" ocupado={enviando}>
           Trocar senha
+        </Botao>
+      </form>
+    </Cartao>
+  );
+}
+
+function TrocarNome() {
+  const usuario = useSessao((s) => s.usuario);
+  const gravarNome = useSessao((s) => s.gravarNome);
+  const [nome, setNome] = useState(usuario?.nome ?? "");
+  const [erro, setErro] = useState<string | null>(null);
+  const [sucesso, setSucesso] = useState(false);
+  const [enviando, setEnviando] = useState(false);
+
+  const aoEnviar = (e: FormEvent) => {
+    e.preventDefault();
+    setSucesso(false);
+    const entrada = TrocarNomeEntrada.safeParse({ nome });
+    if (!entrada.success) {
+      setErro(entrada.error.issues[0]?.message ?? "dados inválidos");
+      return;
+    }
+    setErro(null);
+    setEnviando(true);
+    apiAuth
+      .trocarNome(entrada.data)
+      .then((r) => {
+        gravarNome(r.nome);
+        setNome(r.nome);
+        setSucesso(true);
+      })
+      .catch((falha: unknown) => setErro(mensagemDoErro(falha)))
+      .finally(() => setEnviando(false));
+  };
+
+  return (
+    <Cartao titulo="Nome no jogo">
+      <form onSubmit={aoEnviar} className="max-w-sm space-y-espaco-7" noValidate>
+        <Campo
+          rotulo="Nome"
+          autoComplete="nickname"
+          maxLength={NOME_MAX}
+          value={nome}
+          onChange={(e) => setNome(e.target.value)}
+        />
+        {erro && <Aviso>{erro}</Aviso>}
+        {sucesso && <Aviso tipo="sucesso">Nome trocado.</Aviso>}
+        <Botao type="submit" ocupado={enviando} disabled={nome.trim() === usuario?.nome}>
+          Trocar nome
         </Botao>
       </form>
     </Cartao>
@@ -157,6 +206,7 @@ export function Conta() {
         }
         apoio={usuario?.email}
       />
+      <TrocarNome />
       <FotoDoAvatar />
       <TrocarSenha />
       <SairDeTodas />

@@ -4,6 +4,7 @@ import {
   DefinirAvatarEntrada,
   DefinirSenhaEntrada,
   LoginEntrada,
+  TrocarNomeEntrada,
   TrocarSenhaEntrada,
   type UsuarioDto,
 } from "@warii/shared";
@@ -16,7 +17,13 @@ import {
   LIMITE_CORPO_AVATAR,
   removerAvatar,
 } from "../usuarios/avatar.js";
-import { autenticar, definirSenhaComToken, ErroDeConta, trocarSenha } from "./contas.js";
+import {
+  autenticar,
+  definirSenhaComToken,
+  ErroDeConta,
+  trocarNome,
+  trocarSenha,
+} from "./contas.js";
 import {
   apagarCookieSessao,
   exigirSessao,
@@ -174,6 +181,20 @@ export async function rotasDeAutenticacao(app: FastifyInstance): Promise<void> {
       auditar(requisicao.log, "senha_trocada", dados);
       app.tempoReal.sessoesDoUsuarioEncerradas(sessao.usuario.id, sessao.sessaoId);
       return resposta.code(204).send();
+    },
+  );
+
+  // Nome do próprio usuário. Responde o nome gravado (já sem espaços nas pontas).
+  app.put(
+    "/nome",
+    { bodyLimit: LIMITE_CORPO, preHandler: exigirSessao, config: { rateLimit: LIMITE_SENHA } },
+    async (requisicao, resposta) => {
+      const entrada = TrocarNomeEntrada.safeParse(requisicao.body);
+      if (!entrada.success) return responderEntradaInvalida(resposta, entrada.error);
+      const usuarioId = sessaoDa(requisicao).usuario.id;
+      await trocarNome(usuarioId, entrada.data.nome);
+      auditar(requisicao.log, "nome_trocado", { usuarioId, ip: requisicao.ip });
+      return { nome: entrada.data.nome };
     },
   );
 

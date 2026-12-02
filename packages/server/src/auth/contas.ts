@@ -178,6 +178,14 @@ export async function autenticar(email: string, senha: string): Promise<Conta | 
 }
 
 // Troca a senha de quem está logado e revoga as outras sessões (a atual continua).
+// Nome mostrado no jogo. Não é único (o e-mail identifica a conta).
+export async function trocarNome(usuarioId: string, nome: string): Promise<void> {
+  await db
+    .update(usuarios)
+    .set({ nome, atualizadoEm: new Date() })
+    .where(eq(usuarios.id, usuarioId));
+}
+
 export async function trocarSenha(
   usuarioId: string,
   sessaoAtual: string,

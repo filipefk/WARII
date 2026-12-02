@@ -27,6 +27,7 @@ import type { Geografia } from "../../mapa/geografia";
 import { useJogo } from "../../stores/jogo";
 import { NOMES_FASES } from "../../ui/textosEventos";
 import { Aviso, Botao } from "../basicos";
+import { Confirmar } from "../JanelaPopup";
 import { CartaTroca } from "../tabuleiro/CartaTroca";
 import { Bloco } from "./Paineis";
 
@@ -187,16 +188,51 @@ function BotoesDeCartas({ ctx }: { ctx: Contexto }) {
   );
 }
 
+// Linha separadora em relevo (sulco): o estilo groove escurece a metade de cima e clareia a de baixo.
+function Sulco() {
+  return <hr aria-hidden className="m-0 border-0 border-t-4 border-border [border-top-style:groove]" />;
+}
+
+// Na fase de ataque: "Encerrar ataques" leva ao deslocamento; "Encerrar jogada" passa a vez direto,
+// sem movimentar tropas, e por isso pede confirmação.
 function EncerrarAtaques({ ctx }: { ctx: Contexto }) {
+  const [confirmando, setConfirmando] = useState(false);
   return (
-    <Linha>
-      <Botao disabled={ctx.ocupado} onClick={() => ctx.mandar({ tipo: "encerrarAtaques" })}>
-        Encerrar ataques
-      </Botao>
-      <Botao disabled={ctx.ocupado} onClick={() => ctx.mandar({ tipo: "encerrarJogada" })}>
-        Encerrar jogada
-      </Botao>
-    </Linha>
+    <div className="mt-espaco-3">
+      <Sulco />
+      <div className="py-espaco-3">
+        <p className="dica">Quando quiser encerrar os ataques e movimentar tropas clique em:</p>
+        <Botao
+          className="mt-espaco-1"
+          disabled={ctx.ocupado}
+          onClick={() => ctx.mandar({ tipo: "encerrarAtaques" })}
+        >
+          Encerrar ataques
+        </Botao>
+      </div>
+      <Sulco />
+      <div className="py-espaco-3">
+        <p className="dica">Quando quiser passar a vez para o próximo jogador clique em:</p>
+        <Botao
+          className="mt-espaco-1"
+          disabled={ctx.ocupado}
+          onClick={() => setConfirmando(true)}
+        >
+          Encerrar jogada
+        </Botao>
+      </div>
+      <Sulco />
+      {confirmando && (
+        <Confirmar
+          titulo="Encerrar jogada"
+          rotulo="Encerrar jogada"
+          acao={() => ctx.mandar({ tipo: "encerrarJogada" })}
+          onFechar={() => setConfirmando(false)}
+        >
+          Deseja mesmo encerrar a jogada sem movimentar tropas?
+        </Confirmar>
+      )}
+    </div>
   );
 }
 

@@ -1,4 +1,4 @@
-// Avatar (enviar, ler, remover; pelo próprio usuário e pelo administrador) e convite direto a
+// Perfil: troca do próprio nome; avatar (enviar, ler, remover; pelo próprio usuário e pelo administrador) e convite direto a
 // usuários online na sala de espera (lista de online e entrega pelo socket).
 import { motivoSemBanco } from "./ambiente.js";
 
@@ -71,6 +71,20 @@ describe("avatar e convite direto", { skip: motivoSemBanco, concurrency: false }
     if (!c) throw new Error("sem conta");
     return c;
   };
+
+  test("o usuário troca o próprio nome", async () => {
+    const eu = conta(0);
+    const trocado = await pedir(eu, "PUT", "/api/auth/nome", { nome: "  General Novo  " });
+    assert.equal(trocado.statusCode, 200, trocado.body);
+    assert.deepEqual(trocado.json(), { nome: "General Novo" });
+    assert.equal((await pedir(eu, "GET", "/api/auth/eu")).json<UsuarioDto>().nome, "General Novo");
+
+    const curto = await pedir(eu, "PUT", "/api/auth/nome", { nome: " a " });
+    assert.equal(curto.statusCode, 400);
+    const longo = await pedir(eu, "PUT", "/api/auth/nome", { nome: "x".repeat(25) });
+    assert.equal(longo.statusCode, 400);
+    assert.equal((await pedir(eu, "GET", "/api/auth/eu")).json<UsuarioDto>().nome, "General Novo");
+  });
 
   test("o usuário envia, vê e remove o próprio avatar", async () => {
     const eu = conta(0);
