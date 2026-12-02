@@ -11,7 +11,11 @@ export function AvisoDoAdmin() {
 
   const apagada = aviso.tipo === "apagada";
   return (
-    <JanelaPopup titulo={apagada ? "Partida excluída" : "Partida encerrada"} onEsc={descartar}>
+    <JanelaPopup
+      fecharSozinha
+      titulo={apagada ? "Partida excluída" : "Partida encerrada"}
+      onEsc={descartar}
+    >
       <div className="space-y-espaco-7">
         <p>
           {apagada ? "O administrador excluiu a partida." : "O administrador encerrou a partida."}

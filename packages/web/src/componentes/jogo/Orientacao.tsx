@@ -158,7 +158,12 @@ export function useOrientacao(
 // Fecha pelo OK (com o foco, também pelo Enter) ou pelo Esc.
 export function Orientacao({ mensagem, onFechar }: { mensagem: Mensagem; onFechar: () => void }) {
   return (
-    <JanelaPopup titulo={mensagem.titulo} onEsc={onFechar}>
+    <JanelaPopup
+      fecharSozinha
+      chave={`orientacao:${mensagem.chave}`}
+      titulo={mensagem.titulo}
+      onEsc={onFechar}
+    >
       {mensagem.corpo}
       <div className="mt-espaco-7 flex justify-end">
         {/* oxlint-disable-next-line jsx-a11y/no-autofocus -- o OK recebe o foco para fechar com Enter */}

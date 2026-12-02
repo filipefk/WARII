@@ -1041,6 +1041,70 @@ for (const [a, b, tipo] of FRONTEIRAS) {
 if (falhas.length) encerrarComFalhas();
 
 // ---------------------------------------------------------------------------------------------
+// Trechos de fronteira terrestre: a caixa de onde dois territórios se tocam, para a janela de
+// combate enquadrar a fronteira e não os dois territórios inteiros (que podem ser enormes).
+
+const PASSO_CORTE = 2; // px entre as amostras das linhas de corte
+
+function distanciaAoSegmento(p, a, b) {
+  const dx = b[0] - a[0];
+  const dy = b[1] - a[1];
+  const l2 = dx * dx + dy * dy;
+  const t = l2 ? Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / l2)) : 0;
+  return Math.hypot(p[0] - a[0] - t * dx, p[1] - a[1] - t * dy);
+}
+
+const arestas = (poli) => poli.map((p, i) => [p, poli[(i + 1) % poli.length]]);
+
+// Pontos de contato entre os territórios a e b.
+function pontosDeContato(a, b) {
+  const ta = geo.get(a);
+  const tb = geo.get(b);
+  const todosA = todosOsPontos(ta);
+  const todosB = todosOsPontos(tb);
+  const pb = perto(todosB, todosA);
+  const pontos = perto(todosA, todosB).filter((p) =>
+    pb.some((q) => Math.hypot(p[0] - q[0], p[1] - q[1]) < DISTANCIA_TOQUE),
+  );
+  // Linhas de corte entre pedaços do mesmo país dividido, só onde passam por terra.
+  for (const pa of ta.partes)
+    for (const pbParte of tb.partes) {
+      if (pa.geom !== pbParte.geom) continue;
+      const doOutro = arestas(pbParte.poligonoTela);
+      for (const [c, e] of arestas(pa.poligonoTela)) {
+        const n = Math.max(1, Math.ceil(Math.hypot(e[0] - c[0], e[1] - c[1]) / PASSO_CORTE));
+        for (let i = 0; i <= n; i++) {
+          const q = [c[0] + ((e[0] - c[0]) * i) / n, c[1] + ((e[1] - c[1]) * i) / n];
+          if (!doOutro.some(([u, v]) => distanciaAoSegmento(q, u, v) < DISTANCIA_TOQUE)) continue;
+          const ll = projecao.invert(q);
+          if (ll && geoContains(pa.feicao, ll)) pontos.push(q);
+        }
+      }
+    }
+  return pontos;
+}
+
+const trechos = {};
+for (const [a, b, tipo] of FRONTEIRAS) {
+  if (tipo !== "terrestre") continue;
+  const pontos = pontosDeContato(a, b);
+  if (!pontos.length) {
+    falhas.push(`${a}–${b}: sem pontos de contato para o trecho de fronteira`);
+    continue;
+  }
+  const xs = pontos.map((p) => p[0]);
+  const ys = pontos.map((p) => p[1]);
+  trechos[chaveDoPar(a, b)] = [
+    Math.min(...xs),
+    Math.min(...ys),
+    Math.max(...xs),
+    Math.max(...ys),
+  ].map(r1);
+}
+if (falhas.length) encerrarComFalhas();
+saida.trechos = trechos;
+
+// ---------------------------------------------------------------------------------------------
 
 const json = JSON.stringify(saida);
 const destino = fileURLToPath(new URL("../src/mapa/geografia.json", import.meta.url));

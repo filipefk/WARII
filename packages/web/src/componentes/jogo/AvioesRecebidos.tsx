@@ -8,7 +8,12 @@ import { JanelaPopup } from "../JanelaPopup";
 
 export function AvioesRecebidos({ aviso, onFechar }: { aviso: Avioes; onFechar: () => void }) {
   return (
-    <JanelaPopup titulo="Início da vez: Aviões" onEsc={onFechar}>
+    <JanelaPopup
+      fecharSozinha
+      chave={`inicioDaVez:${aviso.seq}`}
+      titulo="Início da vez: Aviões"
+      onEsc={onFechar}
+    >
       <p>{textoDosAvioesRecebidos(aviso)}</p>
       <div className="mt-espaco-7 flex justify-end">
         {/* oxlint-disable-next-line jsx-a11y/no-autofocus -- o OK recebe o foco para fechar com Enter */}

@@ -66,7 +66,12 @@ export function AvisoObjetivoRecebido({
   onFechar: () => void;
 }) {
   return (
-    <JanelaPopup titulo="Seu objetivo" onEsc={onFechar}>
+    <JanelaPopup
+      fecharSozinha
+      chave={`objetivo:${aviso.objetivoId}`}
+      titulo="Seu objetivo"
+      onEsc={onFechar}
+    >
       <p>
         Este é o seu objetivo. Pode ser visualizado no botão <b>Minhas cartas e objetivo</b> (🃏).
       </p>

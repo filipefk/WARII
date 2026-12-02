@@ -12,7 +12,12 @@ export function AvisoCartasHerdadas({
   onFechar: () => void;
 }) {
   return (
-    <JanelaPopup titulo="Cartas do adversário" onEsc={onFechar}>
+    <JanelaPopup
+      fecharSozinha
+      chave={`herdadas:${aviso.seq}`}
+      titulo="Cartas do adversário"
+      onEsc={onFechar}
+    >
       <p>{textoDasCartasHerdadas(aviso)}</p>
       <div className="mt-espaco-7 flex justify-end">
         {/* oxlint-disable-next-line jsx-a11y/no-autofocus -- o OK recebe o foco para fechar com Enter */}

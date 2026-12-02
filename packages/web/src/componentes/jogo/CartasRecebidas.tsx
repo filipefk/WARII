@@ -12,7 +12,12 @@ export function CartasRecebidas({
   onFechar: () => void;
 }) {
   return (
-    <JanelaPopup titulo="Fim da vez: Cartas" onEsc={onFechar}>
+    <JanelaPopup
+      fecharSozinha
+      chave={`fimDaVez:${aviso.seq}`}
+      titulo="Fim da vez: Cartas"
+      onEsc={onFechar}
+    >
       <p>{textoDasCartasDoFimDaVez(aviso)}</p>
       <div className="mt-espaco-7 flex justify-end">
         {/* oxlint-disable-next-line jsx-a11y/no-autofocus -- o OK recebe o foco para fechar com Enter */}

@@ -1,7 +1,7 @@
 // Transmite à mesa as escolhas em andamento de quem age (painel espelhado dos outros jogadores).
 // Só a contagem das cartas marcadas segue: a mão continua oculta. Com intervalo mínimo entre
 // envios, para não estourar o limite de mensagens do socket.
-import { jogadorQueAge, type VisaoPartida } from "@warii/engine";
+import { jogadorQueAge, type TerritorioId, type VisaoPartida } from "@warii/engine";
 import type { Escolha } from "@warii/shared";
 import { useEffect, useRef } from "react";
 import { socket } from "../socket";
@@ -14,6 +14,8 @@ export function useTransmitirEscolha(
   partidaId: string,
   visao: VisaoPartida | undefined,
   seq: number | undefined,
+  // Território que a etapa já escolheu sozinha (carta de um território só), quando a store não tem.
+  destinoDaEtapa: TerritorioId | null,
 ): void {
   const modo = useJogo((s) => s.modo);
   const origem = useJogo((s) => s.origem);
@@ -38,7 +40,7 @@ export function useTransmitirEscolha(
       seq,
       modo,
       origem,
-      destino,
+      destino: destino ?? destinoDaEtapa,
       quantidade,
       daBase,
       dados,
@@ -60,6 +62,7 @@ export function useTransmitirEscolha(
     modo,
     origem,
     destino,
+    destinoDaEtapa,
     quantidade,
     daBase,
     dados,

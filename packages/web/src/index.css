@@ -518,6 +518,20 @@
     transform: scale(1.45);
     z-index: 2;
   }
+  /* Bandeja de cartas no pé do mapa: a carta amplia no hover, crescendo para cima (a da ponta
+     direita cresce para a esquerda, para não sair do mapa). */
+  .bandeja-carta {
+    position: relative;
+    transition: transform 0.15s;
+    transform-origin: 50% 100%;
+  }
+  .bandeja-carta:last-child {
+    transform-origin: 100% 100%;
+  }
+  .bandeja-carta:hover {
+    transform: scale(1.45);
+    z-index: 2;
+  }
   /* Objetivos (galeria e "Minhas cartas e objetivo"): o mesmo aumento das cartas de troca. */
   .galeria-objetivo .carta-objetivo {
     transition: transform 0.15s;

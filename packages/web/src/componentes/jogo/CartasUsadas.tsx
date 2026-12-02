@@ -29,7 +29,13 @@ export function CartasUsadas({
 }) {
   const usos = aviso.eventos.filter(USOU_CARTAS);
   return (
-    <JanelaPopup titulo="Cartas usadas" largura="max-w-[560px]" onEsc={onFechar}>
+    <JanelaPopup
+      fecharSozinha
+      chave={`cartasUsadas:${aviso.seq}`}
+      titulo="Cartas usadas"
+      largura="max-w-[560px]"
+      onEsc={onFechar}
+    >
       {usos.map((e, k) => {
         if (!("cartas" in e) || !("jogador" in e)) return null;
         return (

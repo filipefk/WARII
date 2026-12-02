@@ -55,6 +55,11 @@ export interface Geografia {
   readonly fronteiras: readonly TracoFronteira[];
   // Indexadas por chaveDaRota(a, b); só as ligações marítimas e de volta do mapa.
   readonly rotas: Readonly<Record<string, RotaMaritima>>;
+  // Indexados por chaveDaRota(a, b); só as fronteiras terrestres: [x0, y0, x1, y1] de onde os
+  // dois territórios se tocam (enquadra a fronteira na janela de combate).
+  readonly trechos: Readonly<
+    Record<string, readonly [x0: number, y0: number, x1: number, y1: number]>
+  >;
   readonly oceanos: readonly { readonly texto: string; readonly ponto: Ponto }[];
   readonly continentes: Readonly<Record<ContinenteId, Ponto>>;
 }
@@ -63,14 +68,15 @@ export function chaveDaRota(a: TerritorioId, b: TerritorioId): string {
   return a < b ? `${a}|${b}` : `${b}|${a}`;
 }
 
-// Confere o formato por alto (o JSON é gerado, não editado à mão): números da área e os 43
-// territórios com partes, rótulo e caixa. Pega um arquivo velho ou gerado pela metade.
+// Confere o formato por alto (o JSON é gerado, não editado à mão): números da área, os trechos de
+// fronteira e os 43 territórios com partes, rótulo e caixa. Pega um arquivo velho ou gerado pela metade.
 function ehGeografia(valor: unknown): valor is Geografia {
   if (typeof valor !== "object" || valor === null) return false;
   const g = valor as Partial<Record<keyof Geografia, unknown>>;
   if (typeof g.largura !== "number" || typeof g.altura !== "number") return false;
   if (typeof g.periodo !== "number" || g.periodo <= 0) return false;
   if (typeof g.territorios !== "object" || g.territorios === null) return false;
+  if (typeof g.trechos !== "object" || g.trechos === null) return false;
   const territorios = g.territorios as Partial<Record<TerritorioId, Partial<GeografiaTerritorio>>>;
   return IDS_TERRITORIOS.every((id) => {
     const t = territorios[id];

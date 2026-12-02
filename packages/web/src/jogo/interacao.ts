@@ -97,6 +97,8 @@ export type Etapa =
       cartas: CartasDoAtaqueAereo | null;
       daCaixa: number;
       problemaCartas: string | null;
+      // Por que não há alvo possível (só com `opcoes` vazio).
+      semAlvo: string | null;
       alvo: T | null;
       opcoes: Conjunto;
     }
@@ -174,6 +176,15 @@ function cartasMarcadas(visao: VisaoPartida, marcadas: readonly CartaId[]) {
     } else if (carta) territorio.push(id);
   }
   return { todas: validas, territorio, numericas, soma };
+}
+
+// Carta de um território só: ele já vem escolhido, se a ação com ele for válida (está em
+// `opcoes`). Carta de continente continua pedindo o clique no mapa.
+function territorioDaCarta(id: CartaId, opcoes: Conjunto): T | null {
+  const carta = cartaDeTroca(id);
+  const ts = carta ? territoriosDaCarta(carta) : [];
+  const [unico] = ts;
+  return ts.length === 1 && unico !== undefined && opcoes.has(unico) ? unico : null;
 }
 
 // ---- Etapas ----
@@ -287,9 +298,60 @@ function aereo(visao: VisaoPartida, i: Interacao): Etapa {
     cartas,
     daCaixa: cartas ? 1 + marcadas.soma : 0,
     problemaCartas,
-    alvo: valendo(i.destino, opcoes),
+    semAlvo:
+      opcoes.size === 0 && problemaCartas === null
+        ? explicarSemAlvoAereo(visao, daBase, cartas)
+        : null,
+    alvo: valendo(i.destino, opcoes) ?? (cartas ? territorioDaCarta(cartas.carta, opcoes) : null),
     opcoes,
   };
+}
+
+const bombardeiros = (n: number) => `${n} ${n === 1 ? "bombardeiro" : "bombardeiros"}`;
+
+// Por que nenhum alvo aceita o ataque aéreo: com cartas, roda o engine contra os territórios da
+// carta e explica a primeira recusa que não é do alvo (em geral, a caixa sem bombardeiros
+// suficientes porque os outros estão na base).
+function explicarSemAlvoAereo(
+  visao: VisaoPartida,
+  daBase: number,
+  cartas: CartasDoAtaqueAereo | null,
+): string {
+  const geral = "Nenhum alvo possível com essa combinação.";
+  if (cartas === null) return geral;
+  const carta = cartaDeTroca(cartas.carta);
+  if (!carta) return geral;
+  let erro: ErroRegra | null = null;
+  for (const alvo of territoriosDaCarta(carta)) {
+    const e = recusa(visao, { tipo: "iniciarAtaqueAereo", alvo, daBase, cartas });
+    if (e !== null && e.codigo !== "ALVO_INVALIDO") {
+      erro = e;
+      break;
+    }
+  }
+  if (erro === null) {
+    return `Nenhum território da carta ${carta.nome} pode ser alvo: precisa ser de um adversário com 2 ou mais exércitos.`;
+  }
+  if (erro.codigo !== "BOMBARDEIROS_INSUFICIENTES") return `${erro.mensagem}.`;
+  const meu = eu(visao);
+  const naCaixa = meu?.bombardeirosCaixa ?? 0;
+  const naBase = meu?.bombardeirosBase ?? 0;
+  const pedidos =
+    1 +
+    cartas.numericas.reduce((s, id) => {
+      const c = cartaDeTroca(id);
+      return s + (c?.tipo === "numerica" ? c.valor : 0);
+    }, 0);
+  const caixa = naCaixa === 0 ? "a caixa está vazia" : `a caixa só tem ${bombardeiros(naCaixa)}`;
+  const base =
+    naBase > 0
+      ? ` (${naBase === 1 ? "o outro está" : `os outros ${naBase} estão`} na base aérea; cada jogador tem ${visao.parametros.bombardeirosPorJogador} no total)`
+      : "";
+  const saidas: string[] = [];
+  if (cartas.numericas.length > 0) saidas.push("desmarque cartas numéricas");
+  if (naBase > 0) saidas.push("ataque com os da base, sem cartas");
+  const dica = saidas.length > 0 ? ` Para atacar, ${saidas.join(" ou ")}.` : "";
+  return `As cartas chamam ${bombardeiros(pedidos)} da caixa, mas ${caixa}${base}.${dica}`;
 }
 
 function deslocar(visao: VisaoPartida, i: Interacao): Etapa {
@@ -329,7 +391,7 @@ function reforco(visao: VisaoPartida, i: Interacao): Etapa {
       : marcadas.territorio.length === 0
         ? "Marque uma carta de território e, se quiser, numéricas para somar."
         : "Marque uma só carta de território.",
-    territorio: valendo(i.destino, opcoes),
+    territorio: valendo(i.destino, opcoes) ?? (ok ? territorioDaCarta(carta, opcoes) : null),
     opcoes,
   };
 }

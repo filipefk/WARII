@@ -21,6 +21,7 @@ import {
   combateNaTela,
   JanelaDeCombate,
 } from "../componentes/jogo/JanelaDeCombate";
+import { BandejaDeCartas } from "../componentes/jogo/BandejaDeCartas";
 import { AvioesRecebidos } from "../componentes/jogo/AvioesRecebidos";
 import { useAvisoUnico } from "../componentes/jogo/avisoUnico";
 import { AvisoCartasHerdadas } from "../componentes/jogo/CartasHerdadas";
@@ -109,7 +110,12 @@ export function TelaDoJogo({ partidaId, lobby, presenca, jogo }: Props) {
         : { tipo: "espera" },
     [visao, modo, origem, destino, cartasMarcadas, daBase],
   );
-  useTransmitirEscolha(partidaId, visao, seq);
+  useTransmitirEscolha(
+    partidaId,
+    visao,
+    seq,
+    etapa.tipo === "reforco" ? etapa.territorio : etapa.tipo === "aereo" ? etapa.alvo : null,
+  );
   // Quem não age acompanha o painel de quem joga a vez (robôs não transmitem escolhas: só a
   // espera). A escolha transmitida só vale no seq em que foi feita.
   const escolhaRecebida = usePartidas((s) => s.porId[partidaId]?.escolha ?? null);
@@ -246,13 +252,41 @@ export function TelaDoJogo({ partidaId, lobby, presenca, jogo }: Props) {
     aereoEncerrado &&
     (souAtacante ? combateFechadoNoSeq === seq : escolha?.combateFechado === true);
   const combateVisivel = combate !== null && !combateFechado;
+  // Bandeja de cartas no pé do mapa: a mão de quem joga nas etapas que usam cartas ou, para quem
+  // assiste, os versos das cartas que o jogador da vez marcou.
+  const tituloDaBandeja: Partial<Record<Etapa["tipo"], string>> = {
+    reforco: "Reforço com cartas",
+    transporte: "Transporte com cartas",
+    descarte: "Descarte de cartas",
+    aereo: "Carta do alvo (opcional)",
+  };
+  const modoDeFora = escolha?.modo;
+  const bandeja =
+    fim || interrompida || combateVisivel
+      ? null
+      : deFora
+        ? (modoDeFora === "reforco" || modoDeFora === "transporte" || modoDeFora === "descarte") &&
+          (escolha?.cartasMarcadas ?? 0) > 0
+          ? {
+              titulo: tituloDaBandeja[modoDeFora] ?? "",
+              conteudo: { tipo: "versos" as const, quantidade: escolha?.cartasMarcadas ?? 0 },
+            }
+          : null
+        : tituloDaBandeja[etapa.tipo] !== undefined &&
+            minhasCartas &&
+            (etapa.tipo !== "aereo" || minhasCartas.length > 0)
+          ? {
+              titulo: tituloDaBandeja[etapa.tipo] ?? "",
+              conteudo: { tipo: "mao" as const, cartas: minhasCartas },
+            }
+          : null;
 
   return (
     // No desktop a tela ocupa a altura da janela (menos o cabeçalho de ~60px e o respiro do
     // main): o mapa se ajusta ao espaço e o painel rola sozinho.
     <div className="flex flex-col overflow-hidden rounded-raio-tabuleiro border border-border bg-bg min-[861px]:h-[calc(100vh-84px)] min-[861px]:flex-row">
       <DefsDoJogo geografia={geografia} />
-      <div className="h-[62vh] min-w-0 flex-1 min-[861px]:h-full">
+      <div className="relative h-[62vh] min-w-0 flex-1 min-[861px]:h-full">
         <Tabuleiro
           geografia={geografia}
           territorio={(t) => ({
@@ -272,6 +306,14 @@ export function TelaDoJogo({ partidaId, lobby, presenca, jogo }: Props) {
           onClicar={clicar}
           cantoInferiorEsquerdo={<PainelMesa visao={visao} mesa={mesa} presenca={presenca} />}
         />
+        {bandeja && (
+          <BandejaDeCartas
+            key={bandeja.titulo}
+            titulo={bandeja.titulo}
+            geografia={geografia}
+            conteudo={bandeja.conteudo}
+          />
+        )}
       </div>
       <aside className="w-full shrink-0 overflow-y-auto border-t border-border bg-panel p-espaco-7 min-[861px]:w-[340px] min-[861px]:border-t-0 min-[861px]:border-l">
         <h1 className="text-titulo">{lobby.nome}</h1>

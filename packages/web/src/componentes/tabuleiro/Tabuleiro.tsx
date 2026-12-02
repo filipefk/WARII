@@ -99,13 +99,73 @@ interface Props {
 // Proporção (largura / altura) do recorte de `foco`; quem usa dá a mesma proporção à área.
 export const PROPORCAO_DO_FOCO = 1.45;
 
-// Recorte do mapa em volta dos territórios: a caixa deles com folga, um tamanho mínimo e na
-// proporção do foco. Cada território entra pela cópia do mundo mais perto do primeiro (Alasca e
-// Vladivostok ficam lado a lado no estreito); na vertical, sem sair do tabuleiro.
-function caixaDoFoco(
+type Caixa = [x0: number, y0: number, x1: number, y1: number];
+type Recorte = [x: number, y: number, w: number, h: number];
+
+// Largura mínima do recorte do foco.
+const LARGURA_MINIMA_FOCO = 300;
+// Até esta largura o combate terrestre mostra os dois territórios inteiros; acima, enquadra a
+// fronteira entre eles (territórios grandes, como Mackenzie e Groenlândia, ocupariam meio mapa).
+const LARGURA_MAXIMA_TERRITORIOS = 420;
+
+// Recorte em volta da caixa: `folga` multiplica o tamanho e `margem` soma px; com um tamanho
+// mínimo, na proporção do foco e, na vertical, sem sair do tabuleiro.
+function enquadrar(
+  [x0, y0, x1, y1]: Caixa,
+  altura: number,
+  folga: number,
+  margem: number,
+): Recorte {
+  let w = Math.max((x1 - x0) * folga + margem, LARGURA_MINIMA_FOCO);
+  let h = Math.max((y1 - y0) * folga + margem, LARGURA_MINIMA_FOCO / PROPORCAO_DO_FOCO);
+  if (w / h < PROPORCAO_DO_FOCO) w = h * PROPORCAO_DO_FOCO;
+  else h = w / PROPORCAO_DO_FOCO;
+  if (h > altura) {
+    h = altura;
+    w = h * PROPORCAO_DO_FOCO;
+  }
+  const x = (x0 + x1) / 2 - w / 2;
+  const y = Math.max(0, Math.min(altura - h, (y0 + y1) / 2 - h / 2));
+  return [x, y, w, h];
+}
+
+// Caixa de onde a e b fazem fronteira, na cópia do mundo mais perto de `referencia` (x): o trecho
+// em que se tocam (terrestre) ou a rota com o arco (marítima e volta do mapa).
+function caixaDaFronteira(
   geografia: Geografia,
-  ids: readonly TerritorioId[],
-): [x: number, y: number, w: number, h: number] {
+  a: TerritorioId,
+  b: TerritorioId,
+  referencia: number,
+): Caixa | null {
+  const { periodo } = geografia;
+  const chave = chaveDaRota(a, b);
+  const trecho = geografia.trechos[chave];
+  if (trecho) {
+    const [x] = copiaMaisProxima([(trecho[0] + trecho[2]) / 2, 0], referencia, periodo);
+    const d = x - (trecho[0] + trecho[2]) / 2;
+    return [trecho[0] + d, trecho[1], trecho[2] + d, trecho[3]];
+  }
+  const rota = geografia.rotas[chave];
+  if (!rota) return null;
+  const p = copiaMaisProxima(rota.pontas[0], referencia, periodo);
+  const q = copiaMaisProxima(rota.pontas[1], referencia, periodo);
+  const pontos: [number, number][] = [p, q];
+  // Ponto de controle da curva ("M… Q cx,cy …"): o meio do arco fica entre ele e o da corda.
+  const controle = /Q\s*(-?[\d.]+)[ ,](-?[\d.]+)/.exec(rota.d);
+  if (controle) {
+    const [cx, cy] = copiaMaisProxima([Number(controle[1]), Number(controle[2])], p[0], periodo);
+    pontos.push([cx / 2 + (p[0] + q[0]) / 4, cy / 2 + (p[1] + q[1]) / 4]);
+  }
+  const xs = pontos.map((ponto) => ponto[0]);
+  const ys = pontos.map((ponto) => ponto[1]);
+  return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
+}
+
+// Recorte do mapa em volta dos territórios: a caixa deles com folga. Cada território entra pela
+// cópia do mundo mais perto do primeiro (Alasca e Vladivostok ficam lado a lado no estreito). Com
+// dois vizinhos grandes (combate terrestre), enquadra só a fronteira entre eles, com um pouco de
+// folga.
+function caixaDoFoco(geografia: Geografia, ids: readonly TerritorioId[]): Recorte {
   const { altura, periodo } = geografia;
   const referencia = ids[0] ? geografia.territorios[ids[0]].rotulo[0] : 0;
   let [x0, y0, x1, y1] = [Infinity, Infinity, -Infinity, -Infinity];
@@ -117,17 +177,14 @@ function caixaDoFoco(
     x1 = Math.max(x1, caixa[2] + d, rotulo[0] + d);
     y1 = Math.max(y1, caixa[3], rotulo[1]);
   }
-  let w = Math.max((x1 - x0) * 1.6, 300);
-  let h = Math.max((y1 - y0) * 1.6, 300 / PROPORCAO_DO_FOCO);
-  if (w / h < PROPORCAO_DO_FOCO) w = h * PROPORCAO_DO_FOCO;
-  else h = w / PROPORCAO_DO_FOCO;
-  if (h > altura) {
-    h = altura;
-    w = h * PROPORCAO_DO_FOCO;
-  }
-  const x = (x0 + x1) / 2 - w / 2;
-  const y = Math.max(0, Math.min(altura - h, (y0 + y1) / 2 - h / 2));
-  return [x, y, w, h];
+  const territorios = enquadrar([x0, y0, x1, y1], altura, 1.6, 0);
+  const [a, b] = ids;
+  if (ids.length !== 2 || !a || !b || territorios[2] <= LARGURA_MAXIMA_TERRITORIOS)
+    return territorios;
+  const fronteira = caixaDaFronteira(geografia, a, b, referencia);
+  if (!fronteira) return territorios;
+  const recorte = enquadrar(fronteira, altura, 1.4, 80);
+  return recorte[2] < territorios[2] ? recorte : territorios;
 }
 
 const POSICOES_BASES = (largura: number, altura: number): [number, number][] => [

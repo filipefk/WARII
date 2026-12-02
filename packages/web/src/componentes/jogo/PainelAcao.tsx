@@ -28,7 +28,6 @@ import { useJogo } from "../../stores/jogo";
 import { NOMES_FASES } from "../../ui/textosEventos";
 import { Aviso, Botao } from "../basicos";
 import { Confirmar } from "../JanelaPopup";
-import { CartaTroca } from "../tabuleiro/CartaTroca";
 import { Bloco } from "./Paineis";
 
 const nomeT = (t: TerritorioId) => territorio(t).nome;
@@ -121,70 +120,68 @@ export function useQuantidade(maximo: number): [number, (n: number) => void] {
   return [mostrado, setValor];
 }
 
-function VersoDeCarta() {
-  return (
-    <div
-      aria-label="Carta oculta"
-      role="img"
-      className="flex h-[84px] w-[56px] items-center justify-center rounded-raio-sm border border-accent bg-panel-2 text-etiqueta text-muted shadow-sombra-carta"
-    >
-      ?
-    </div>
-  );
-}
-
-// Mão do jogador com as cartas marcáveis, para as etapas que usam cartas. No espelho, só os versos
-// das cartas que ele marcou.
+// Resumo das cartas marcadas no painel: as figuras ficam na bandeja do pé do mapa
+// (BandejaDeCartas). No espelho, só a contagem (a mão é oculta).
 function SeletorDeCartas({ ctx }: { ctx: Contexto }) {
   const espelho = useContext(Espelho);
   const marcadas = useJogo((s) => s.cartas);
-  const alternarCarta = useJogo((s) => s.alternarCarta);
-  const cartas = eu(ctx.visao)?.cartas ?? [];
   if (espelho !== undefined) {
     const n = espelho?.cartasMarcadas ?? 0;
-    if (n === 0) return <Dica>Nenhuma carta marcada.</Dica>;
     return (
-      <div className="mt-espaco-3 flex flex-wrap gap-espaco-2">
-        {Array.from({ length: n }, (_, k) => (
-          <VersoDeCarta key={k} />
-        ))}
-      </div>
+      <Dica>
+        {n === 0 ? "Nenhuma carta marcada." : `${plural(n, "carta marcada", "cartas marcadas")}.`}
+      </Dica>
     );
   }
-  if (cartas.length === 0) return <Dica>Você não tem cartas.</Dica>;
+  if ((eu(ctx.visao)?.cartas?.length ?? 0) === 0) return <Dica>Você não tem cartas.</Dica>;
+  const nomes = marcadas.flatMap((id) => {
+    const carta = cartaDeTroca(id);
+    if (!carta) return [];
+    return [carta.tipo === "numerica" ? `+${carta.valor}` : carta.nome];
+  });
   return (
-    <div className="mt-espaco-3 flex flex-wrap gap-espaco-2">
-      {cartas.map((id) => {
-        const carta = cartaDeTroca(id);
-        if (!carta) return null;
-        return (
-          <CartaTroca
-            key={id}
-            carta={carta}
-            geografia={ctx.geografia}
-            largura={56}
-            marcada={marcadas.includes(id)}
-            onClick={() => alternarCarta(id)}
-          />
-        );
-      })}
-    </div>
+    <>
+      <Dica>Marque as cartas na bandeja abaixo do mapa.</Dica>
+      {nomes.length > 0 && (
+        <p className="mt-espaco-2">
+          Marcadas: <b>{nomes.join(" · ")}</b>
+        </p>
+      )}
+    </>
   );
 }
 
-function BotoesDeCartas({ ctx }: { ctx: Contexto }) {
+// Painel recolhível com os usos de cartas, um botão abaixo do outro. É um <details> nativo: o
+// <summary> não é desabilitado pelo <fieldset disabled> do PainelDeFora, então quem acompanha
+// também pode abri-lo (e ver os botões desabilitados). Sempre começa recolhido.
+function UsarCartas({ ctx }: { ctx: Contexto }) {
   const iniciar = useJogo((s) => s.iniciar);
   if ((eu(ctx.visao)?.quantidadeCartas ?? 0) === 0) return null;
   const usaCartas = temCartaDeTerritorio(ctx.visao);
   return (
-    <div className="mt-espaco-5 border-t border-border pt-espaco-3">
-      <p className="dica">Cartas</p>
-      <Linha>
-        {usaCartas && <Botao onClick={() => iniciar("reforco")}>Reforçar com cartas</Botao>}
-        {usaCartas && <Botao onClick={() => iniciar("transporte")}>Transportar com cartas</Botao>}
-        <Botao onClick={() => iniciar("descarte")}>Descartar cartas</Botao>
-      </Linha>
-    </div>
+    <details className="group mt-espaco-3">
+      <summary className="botao flex w-full cursor-pointer list-none items-center justify-between [&::-webkit-details-marker]:hidden">
+        Usar cartas
+        <span aria-hidden className="transition-transform group-open:rotate-180">
+          ▾
+        </span>
+      </summary>
+      <div className="mt-espaco-2 flex flex-col gap-espaco-2">
+        {usaCartas && (
+          <Botao className="w-full" onClick={() => iniciar("reforco")}>
+            Reforçar com cartas
+          </Botao>
+        )}
+        {usaCartas && (
+          <Botao className="w-full" onClick={() => iniciar("transporte")}>
+            Transportar com cartas
+          </Botao>
+        )}
+        <Botao className="w-full" onClick={() => iniciar("descarte")}>
+          Descartar cartas
+        </Botao>
+      </div>
+    </details>
   );
 }
 
@@ -294,7 +291,6 @@ function Posicionar({
 }
 
 function Receber({ ctx, etapa }: { ctx: Contexto; etapa: Extract<Etapa, { tipo: "receber" }> }) {
-  const iniciar = useJogo((s) => s.iniciar);
   const primeiraEtapa = ctx.visao.rodada === 1 && ctx.visao.etapaPrimeiraRodada === 1;
   const encerrar = primeiraEtapa ? "Encerrar recebimento e passar a vez" : "Encerrar recebimento";
   const quantos = plural(etapa.doPasso, "exército", "exércitos");
@@ -342,15 +338,7 @@ function Receber({ ctx, etapa }: { ctx: Contexto; etapa: Extract<Etapa, { tipo: 
                 Você tem {plural(cartas, "carta", "cartas")}.{" "}
                 {etapa.usaCartas ? "Quer usá-las agora?" : "Quer descartá-las agora?"}
               </p>
-              <Linha>
-                {etapa.usaCartas && (
-                  <Botao onClick={() => iniciar("reforco")}>Reforçar com cartas</Botao>
-                )}
-                {etapa.usaCartas && (
-                  <Botao onClick={() => iniciar("transporte")}>Transportar com cartas</Botao>
-                )}
-                <Botao onClick={() => iniciar("descarte")}>Descartar cartas</Botao>
-              </Linha>
+              <UsarCartas ctx={ctx} />
               <Linha>
                 <Botao
                   disabled={ctx.ocupado}
@@ -528,13 +516,15 @@ function ComExplicacao({ texto, explicacao }: { texto: string; explicacao: strin
 
 // "Iniciar ataque" sempre presente na fase de ataque: em destaque quando dá para iniciar; senão
 // desabilitado, com o motivo num balão (o botão desabilitado não recebe hover nem foco, por isso o
-// balão fica no invólucro).
+// balão fica no invólucro). Com `semBalao`, o motivo já está escrito no painel e não se repete.
 function BotaoIniciarAtaque({
   motivo,
+  semBalao = false,
   ocupado,
   onClick,
 }: {
   motivo: string | null;
+  semBalao?: boolean;
   ocupado: boolean;
   onClick: () => void;
 }) {
@@ -546,6 +536,7 @@ function BotaoIniciarAtaque({
       </Botao>
     );
   }
+  if (semBalao) return <Botao disabled>Iniciar ataque</Botao>;
   return (
     <span className="group relative inline-block" tabIndex={0} aria-describedby={id}>
       <Botao disabled>Iniciar ataque</Botao>
@@ -603,7 +594,7 @@ function MaoCheia({ ctx, etapa }: { ctx: Contexto; etapa: Extract<Etapa, { tipo:
         Você está com {etapa.quantidade} cartas e o limite é {etapa.limite}. Use ou descarte cartas
         até ficar com no máximo {etapa.limite} para continuar a vez.
       </Aviso>
-      <BotoesDeCartas ctx={ctx} />
+      <UsarCartas ctx={ctx} />
     </>
   );
 }
@@ -657,8 +648,8 @@ function Terrestre({
       {motivo === null && (
         <Dica>O combate abre numa janela para toda a mesa; lá você escolhe os dados e rola.</Dica>
       )}
+      <UsarCartas ctx={ctx} />
       <EncerrarAtaques ctx={ctx} />
-      <BotoesDeCartas ctx={ctx} />
     </>
   );
 }
@@ -681,12 +672,11 @@ function Aereo({ ctx, etapa }: { ctx: Contexto; etapa: Extract<Etapa, { tipo: "a
         maximo={etapa.maximoBase}
         onMudar={definirDaBase}
       />
-      <p className="dica mt-espaco-3">
-        Opcional: marque a carta do alvo (e numéricas) para usar bombardeiros da caixa — vale 1 + as
-        numéricas.
-        {!ctx.visao.parametros.somarBaseECaixa &&
-          " Nesta partida o ataque usa a base ou as cartas, não as duas."}
-      </p>
+      {!ctx.visao.parametros.somarBaseECaixa && (
+        <p className="dica mt-espaco-3">
+          Nesta partida o ataque usa a base ou as cartas, não as duas.
+        </p>
+      )}
       <SeletorDeCartas ctx={ctx} />
       {etapa.problemaCartas && <Dica>{etapa.problemaCartas}</Dica>}
       {cartas && (
@@ -695,7 +685,7 @@ function Aereo({ ctx, etapa }: { ctx: Contexto; etapa: Extract<Etapa, { tipo: "a
       {total === 0 ? (
         <Dica>Escolha ao menos 1 bombardeiro.</Dica>
       ) : etapa.opcoes.size === 0 ? (
-        <Dica>Nenhum alvo possível com essa combinação.</Dica>
+        <Dica>{etapa.semAlvo ?? "Nenhum alvo possível com essa combinação."}</Dica>
       ) : alvo === null ? (
         <Dica>Clique no alvo: território de um adversário com 2 ou mais exércitos.</Dica>
       ) : (
@@ -710,11 +700,13 @@ function Aereo({ ctx, etapa }: { ctx: Contexto; etapa: Extract<Etapa, { tipo: "a
             (total === 0
               ? "Escolha ao menos 1 bombardeiro."
               : etapa.opcoes.size === 0
-                ? "Nenhum alvo possível com essa combinação."
+                ? (etapa.semAlvo ?? "Nenhum alvo possível com essa combinação.")
                 : alvo === null
                   ? "Escolha o alvo no mapa: território de um adversário com 2 ou mais exércitos."
                   : null)
           }
+          // O motivo já aparece na dica acima, com o mesmo texto.
+          semBalao={etapa.problemaCartas !== null || total === 0 || etapa.opcoes.size === 0}
           ocupado={ctx.ocupado}
           onClick={() =>
             alvo !== null &&
@@ -727,8 +719,8 @@ function Aereo({ ctx, etapa }: { ctx: Contexto; etapa: Extract<Etapa, { tipo: "a
           }
         />
       </Linha>
+      <UsarCartas ctx={ctx} />
       <EncerrarAtaques ctx={ctx} />
-      <BotoesDeCartas ctx={ctx} />
     </>
   );
 }
@@ -809,7 +801,7 @@ function Deslocar({ ctx, etapa }: { ctx: Contexto; etapa: Extract<Etapa, { tipo:
           Encerrar jogada
         </Botao>
       </Linha>
-      <BotoesDeCartas ctx={ctx} />
+      <UsarCartas ctx={ctx} />
     </>
   );
 }
