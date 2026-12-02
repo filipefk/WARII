@@ -513,6 +513,27 @@
       opacity: 0.4;
     }
   }
+  /* Botão de centralizar o mapa: ícone âmbar e borda que pulsa devagar até o âmbar, com um anel
+     esmaecido em volta, para ser notado quando aparece. */
+  .botao-centralizar {
+    @apply text-accent;
+    animation: botao-pulsar 2.4s ease-in-out infinite;
+  }
+  .botao-centralizar:hover {
+    animation: none;
+    outline: 2px solid color-mix(in srgb, var(--color-accent) 45%, transparent);
+  }
+  @keyframes botao-pulsar {
+    0%,
+    100% {
+      border-color: var(--color-border);
+      outline: 2px solid transparent;
+    }
+    50% {
+      border-color: var(--color-accent);
+      outline: 2px solid color-mix(in srgb, var(--color-accent) 45%, transparent);
+    }
+  }
   .galeria-dado .dado {
     transition: transform 0.15s;
   }
@@ -908,7 +929,8 @@
   .caca-voo-sombra,
   .caca-volta-sombra,
   .dado.rolando,
-  .carta-ampliada {
+  .carta-ampliada,
+  .botao-centralizar {
     animation: none;
   }
   .carta-ampliavel {

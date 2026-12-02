@@ -13,7 +13,7 @@ import {
   TERRITORIOS,
   type TerritorioId,
 } from "@warii/engine";
-import { select, zoom } from "d3";
+import { select, zoom, zoomIdentity, type ZoomBehavior } from "d3";
 import {
   type CSSProperties,
   type MouseEvent,
@@ -232,6 +232,9 @@ export function Tabuleiro({
   const transformacaoRef = useRef<Transformacao>(IDENTIDADE);
   // O painel do canto só aparece com o mapa inteiro à vista (zoom 1).
   const [semZoom, setSemZoom] = useState(true);
+  // Fora da vista padrão (zoom 1, centralizado): mostra o botão que a devolve.
+  const [deslocado, setDeslocado] = useState(false);
+  const comportamentoRef = useRef<ZoomBehavior<SVGSVGElement, unknown> | null>(null);
   // Com um ataque aéreo à mostra, a esquadrilha (presa às bases, fixas na tela) acompanha o mapa:
   // só então o arraste redesenha o componente.
   const animando = voo !== null || volta !== null || explosoes !== null;
@@ -261,15 +264,26 @@ export function Tabuleiro({
         [-Infinity, 0],
         [Infinity, altura],
       ])
+      // O filtro padrão do d3, menos os eventos dos controles sobre o mapa (`data-sem-zoom`).
+      .filter(
+        (e: globalThis.MouseEvent) =>
+          (!e.ctrlKey || e.type === "wheel") &&
+          !e.button &&
+          !(e.target instanceof Element && e.target.closest("[data-sem-zoom]")),
+      )
       .on("zoom", (e: { transform: Transformacao }) => {
-        aplicar(normalizar(e.transform, periodo));
+        const n = normalizar(e.transform, periodo);
+        aplicar(n);
         setSemZoom(e.transform.k <= 1);
+        setDeslocado(n.k > 1.001 || Math.abs(n.x) > 0.5 || Math.abs(n.y) > 0.5);
         if (animandoRef.current) setTransformacao(transformacaoRef.current);
       });
     const selecao = select(svg);
     selecao.call(comportamento);
+    comportamentoRef.current = comportamento;
     return () => {
       selecao.on(".zoom", null);
+      comportamentoRef.current = null;
     };
   }, [altura, periodo, comFoco]);
 
@@ -302,6 +316,13 @@ export function Tabuleiro({
 
   const realcados = new Set<TerritorioId>(marcados);
   if (selecionado) realcados.add(selecionado);
+
+  // Volta à vista padrão de uma vez, sem transição.
+  const recentralizar = () => {
+    const svg = svgRef.current;
+    const comportamento = comportamentoRef.current;
+    if (svg && comportamento) comportamento.transform(select(svg), zoomIdentity);
+  };
 
   const clicar = (e: MouseEvent<SVGSVGElement>) => {
     if (!onClicar) return;
@@ -615,6 +636,41 @@ export function Tabuleiro({
         <foreignObject x={28} y={540} width={390} height={altura - 34 - 22 - 540 - 8}>
           <div className="pointer-events-none flex h-full flex-col justify-end">
             {cantoInferiorEsquerdo}
+          </div>
+        </foreignObject>
+      )}
+      {deslocado && !comFoco && (
+        // Canto superior direito, fixo na tela: a base aérea da direita termina em `largura − 64`
+        // e o botão (34px) cabe entre ela e a moldura.
+        // A folga de 4px em volta deixa o anel da pulsação aparecer sem ser cortado.
+        <foreignObject x={largura - 60} y={19} width={48} height={48} data-sem-zoom="">
+          <div className="flex h-full items-start justify-end p-espaco-1">
+            <button
+              type="button"
+              className="botao botao-centralizar flex items-center justify-center p-espaco-2"
+              title="Centralizar o mapa"
+              aria-label="Centralizar o mapa"
+              onClick={(e) => {
+                e.stopPropagation();
+                recentralizar();
+              }}
+            >
+              {/* Mira: círculo com quatro traços e o ponto no centro. */}
+              <svg
+                viewBox="0 0 24 24"
+                width={20}
+                height={20}
+                fill="none"
+                stroke="currentColor"
+                strokeWidth={2}
+                strokeLinecap="round"
+                aria-hidden="true"
+              >
+                <circle cx={12} cy={12} r={7} />
+                <circle cx={12} cy={12} r={1.5} fill="currentColor" stroke="none" />
+                <path d="M12 2v3M12 19v3M2 12h3M19 12h3" />
+              </svg>
+            </button>
           </div>
         </foreignObject>
       )}
