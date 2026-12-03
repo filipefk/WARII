@@ -14,7 +14,7 @@ import {
 import { type ReactNode, useState } from "react";
 import { corDoContinente } from "../../ui/tokens";
 import { eu } from "../../jogo/previa";
-import { type Mesa, totaisPorJogador } from "../../jogo/mesa";
+import { type Mesa, ordemDaMesa, totaisPorJogador } from "../../jogo/mesa";
 import type { Geografia } from "../../mapa/geografia";
 import { NOMES_FASES, textoDoEvento } from "../../ui/textosEventos";
 import { Avatar } from "../Avatar";
@@ -99,6 +99,14 @@ export function PainelVez({
           )}
           <b>{mesa.nome(visao.vencedor)}</b> venceu.
         </p>
+      </Bloco>
+    );
+  }
+  if (visao.fase === "PREP_DISTRIBUIDOR") {
+    return (
+      <Bloco titulo="Vez">
+        <p>Todos: sorteio do distribuidor.</p>
+        <p className="dica">{NOMES_FASES[visao.fase]}</p>
       </Bloco>
     );
   }
@@ -246,7 +254,7 @@ export function PainelMesa({
           </tr>
         </thead>
         <tbody>
-          {visao.jogadores.map((j) => {
+          {ordemDaMesa(visao).map((j) => {
             const t = totais.get(j.id);
             // Humano sem nenhuma conexão acompanhando a partida (fechou a tela ou caiu).
             const desconectado =

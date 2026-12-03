@@ -10,6 +10,7 @@ import {
   criarPartida,
   decidirAcao,
   type EstadoPartida,
+  jogadoresQueAgem,
   jogadorQueAge,
   PARAMETROS_PADRAO,
   rngComSemente,
@@ -27,12 +28,15 @@ function jogar(
 ): { estado: EstadoPartida; acoes: number } {
   const jogo = rngComSemente(semente);
   const decisao = rngComSemente(semente + 7);
-  const criada = criarPartida(jogadoresDe(n), PARAMETROS_PADRAO, jogo);
+  // Sementes ímpares também jogam o sorteio do distribuidor (o último pendente rola primeiro).
+  const criada = criarPartida(jogadoresDe(n), PARAMETROS_PADRAO, jogo, {
+    sorteioPelosJogadores: semente % 2 === 1,
+  });
   if (!criada.ok) throw new Error(criada.erro.mensagem);
   let estado = criada.estado;
   let acoes = 0;
   while (estado.fase !== "FIM" && acoes < MAX_ACOES) {
-    const id = jogadorQueAge(estado);
+    const id = jogadoresQueAgem(estado).at(-1) ?? "";
     const acao: Acao = aleatorios.has(id)
       ? escolherAcao(estado, decisao)
       : decidirAcao(visaoDoJogador(estado, id), decisao);

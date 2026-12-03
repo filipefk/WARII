@@ -231,7 +231,8 @@ function Preparo({ ctx }: { ctx: Contexto }) {
       <ol>
         <li>
           <b>Cores:</b> cada jogador escolhe uma cor. Todos rolam um dado; o maior vira o{" "}
-          <b>distribuidor</b>.
+          <b>distribuidor</b> (empatados no maior rolam de novo). Cada um senta junto da base aérea
+          da sua cor; o jogador &quot;à esquerda&quot; é o da base seguinte no sentido horário.
         </li>
         <li>
           <b>Centros estratégicos:</b> o distribuidor embaralha as <b>12 cartas de CE</b> e

@@ -16,7 +16,7 @@ import {
   IDS_TERRITORIOS,
   jogador,
   jogadorDaVez,
-  jogadorQueAge,
+  jogadoresQueAgem,
   PARAMETROS_PADRAO,
   type Parametros,
   rngComSemente,
@@ -43,7 +43,7 @@ const VARIANTES: readonly Parametros[] = [
 
 function conferirInvariantes(e: EstadoPartida, evs: readonly Evento[], comVisao: boolean): void {
   const p = e.parametros;
-  const prep = e.fase === "PREP_OCUPACAO";
+  const prep = e.fase === "PREP_OCUPACAO" || e.fase === "PREP_DISTRIBUIDOR";
   for (const t of IDS_TERRITORIOS) {
     const s = e.territorios[t];
     if (s.dono === null) {
@@ -115,13 +115,16 @@ function simular(indice: number): { vencedor: string | null; rodadas: number; ac
   const jogadores = jogadoresDe(n);
   const gravado = gravarRng(rngComSemente(1000 + indice));
   const robo = rngComSemente(5000 + indice);
-  const criada = criarPartida(jogadores, parametros, gravado.rng);
+  // Metade das partidas com o sorteio do distribuidor rolado pelos jogadores, em ordem qualquer.
+  const opcoes = { sorteioPelosJogadores: indice % 2 === 1 };
+  const criada = criarPartida(jogadores, parametros, gravado.rng, opcoes);
   if (!criada.ok) throw new Error(criada.erro.mensagem);
   let estado = criada.estado;
   conferirInvariantes(estado, criada.eventos, true);
   const jogadas: Jogada[] = [];
   while (estado.fase !== "FIM" && jogadas.length < MAX_ACOES && estado.rodada <= MAX_RODADAS) {
-    const id = jogadorQueAge(estado);
+    const podem = jogadoresQueAgem(estado);
+    const id = podem[robo.inteiro(podem.length)] ?? "";
     const acao = escolherAcao(estado, robo);
     const r = aplicarAcao(estado, id, acao, gravado.rng);
     if (!r.ok) {
@@ -143,7 +146,7 @@ function simular(indice: number): { vencedor: string | null; rodadas: number; ac
 
   // Replay: os mesmos sorteios e as mesmas ações dão o mesmo estado final.
   const replay = rngDeReplay(gravado.sorteios);
-  const recriada = criarPartida(jogadores, parametros, replay);
+  const recriada = criarPartida(jogadores, parametros, replay, opcoes);
   if (!recriada.ok) throw new Error("replay: criação recusada");
   let repetido = recriada.estado;
   for (const j of jogadas) {

@@ -21,6 +21,7 @@ const inteiro = (minimo: number, maximo: number) => z.int().min(minimo).max(maxi
 const listaDeCartas = z.array(esquemaCarta).max(MAXIMO_CARTAS);
 
 export const esquemaAcao = z.discriminatedUnion("tipo", [
+  z.strictObject({ tipo: z.literal("rolarDistribuidor") }),
   z.strictObject({ tipo: z.literal("ocupar"), territorio: esquemaTerritorio }),
   z.strictObject({
     tipo: z.literal("posicionar"),

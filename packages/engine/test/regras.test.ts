@@ -15,6 +15,7 @@ import {
   FACES_ANTIAEREO_MANUAL,
   IDS_TERRITORIOS,
   jogadorDaVez,
+  jogadoresQueAgem,
   objetivo,
   objetivoCumprido,
   PARAMETROS_PADRAO,
@@ -184,6 +185,50 @@ describe("Preparação (§4)", () => {
       "J2",
       "1ª carta de CE",
     );
+  });
+
+  test("Sorteio pelos jogadores: cada um rola o seu, em qualquer ordem (§4.1)", () => {
+    const criada = criarPartida(jogadoresDe(3), PARAMETROS_PADRAO, rngComSemente(1), {
+      sorteioPelosJogadores: true,
+    });
+    if (!criada.ok) throw new Error(criada.erro.mensagem);
+    let e = criada.estado;
+    igual(e.fase, "PREP_DISTRIBUIDOR", "fase inicial");
+    igual(e.distribuidor, -1, "distribuidor antes do sorteio");
+    igual(criada.eventos.length, 0, "nada sorteado na criação");
+    igual(jogadoresQueAgem(e), ["J1", "J2", "J3"], "todos podem rolar");
+    recusa(e, "J1", { tipo: "ocupar", territorio: "brasil" }, "FASE_ERRADA");
+    // J3 rola antes dos outros.
+    let r = rodarSo(e, "J3", { tipo: "rolarDistribuidor" }, d6(2));
+    e = r.estado;
+    igual(eventos(r, "dadoDoDistribuidor")[0]?.valor, 2, "dado de J3");
+    igual(jogadoresQueAgem(e), ["J1", "J2"], "falta J1 e J2");
+    recusa(e, "J3", { tipo: "rolarDistribuidor" }, "NAO_E_SUA_VEZ");
+    // Visão: as rolagens são públicas.
+    igual(visaoDoJogador(e, "J1").sorteioDistribuidor?.rodadas[0]?.[2]?.valor, 2, "visão");
+    e = rodarSo(e, "J1", { tipo: "rolarDistribuidor" }, d6(5)).estado;
+    r = rodarSo(e, "J2", { tipo: "rolarDistribuidor" }, d6(5));
+    e = r.estado;
+    igual(eventos(r, "empateNoSorteio")[0]?.jogadores, ["J1", "J2"], "empate");
+    igual(e.fase, "PREP_DISTRIBUIDOR", "segue no sorteio");
+    igual(jogadoresQueAgem(e), ["J1", "J2"], "só os empatados");
+    recusa(e, "J3", { tipo: "rolarDistribuidor" }, "NAO_E_SUA_VEZ");
+    e = rodarSo(e, "J2", { tipo: "rolarDistribuidor" }, d6(6)).estado;
+    // O último dado decide e distribui os 12 CEs (embaralhados: 11 trocas) a partir do vencedor.
+    r = rodarSo(e, "J1", { tipo: "rolarDistribuidor" }, [
+      ...d6(3),
+      ...Array(11).fill(0),
+      ...Array(60).fill(0),
+    ]);
+    e = r.estado;
+    const sorteado = eventos(r, "distribuidorSorteado")[0];
+    igual(sorteado?.distribuidor, "J2", "distribuidor");
+    igual(sorteado?.rolagens.length, 2, "rodadas");
+    igual(e.distribuidor, 1, "índice do distribuidor");
+    igual(e.fase, "PREP_OCUPACAO", "ocupação");
+    igual(jogadorDaVez(e).id, "J2", "o distribuidor ocupa primeiro");
+    igual(eventos(r, "centrosDistribuidos")[0]?.jogador, "J2", "1ª carta de CE");
+    for (const j of e.jogadores) igual(centrosDe(e, j.id).length, 4, `CEs de ${j.id}`);
   });
 
   test("5 jogadores: 2 CEs sem dono, ocupados como vagos na ocupação (§4.3)", () => {

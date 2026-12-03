@@ -12,7 +12,7 @@ import {
   centrosDe,
   exercitosMoviveis,
   jogador,
-  jogadorQueAge,
+  jogadoresQueAgem,
   territoriosDaCarta,
   territoriosDe,
   territoriosVagos,
@@ -425,6 +425,7 @@ const SAIDAS: readonly Acao[] = [
 
 function candidatas(c: Contexto): Acao[] {
   const e = c.estado;
+  if (e.fase === "PREP_DISTRIBUIDOR") return [{ tipo: "rolarDistribuidor" }];
   if (e.fase === "PREP_OCUPACAO") return acoesDePreparacao(c);
   const pendente =
     e.turno.conquistaPendente !== null ||
@@ -446,14 +447,16 @@ function candidatas(c: Contexto): Acao[] {
   }
 }
 
-// Próxima ação do robô que deve agir (o da vez, ou o defensor que tem dados a rolar). A RNG só desempata e varia o estilo; os sorteios do jogo
+// Próxima ação do robô que deve agir (o da vez, o defensor que tem dados a rolar ou um dos que
+// ainda rolam no sorteio do distribuidor). A RNG só desempata e varia o estilo; os sorteios do jogo
 // continuam com o servidor.
 export function decidirAcao(visao: VisaoPartida, rng: Rng): Acao {
   const id = visao.voce;
   if (id === null) throw new Error("O robô precisa da visão de um jogador");
   const estado = estadoDaVisao(visao);
   const eu = jogador(estado, id);
-  if (eu === undefined || jogadorQueAge(estado) !== id) throw new Error("Não é a vez do robô");
+  if (eu === undefined || !jogadoresQueAgem(estado).includes(id))
+    throw new Error("Não é a vez do robô");
   const c: Contexto = { estado, eu, rng, interesse: calcularInteresse(estado, eu) };
   for (const acao of [...candidatas(c), ...SAIDAS]) {
     if (aceita(estado, id, acao)) return acao;

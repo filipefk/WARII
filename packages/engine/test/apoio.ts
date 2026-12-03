@@ -281,6 +281,7 @@ export function acaoAerea(e: EstadoPartida, r: Rng): Acao | null {
 export function escolherAcao(e: EstadoPartida, r: Rng): Acao {
   const j = jogadorDaVez(e);
   const p = e.parametros;
+  if (e.fase === "PREP_DISTRIBUIDOR") return { tipo: "rolarDistribuidor" };
   if (e.fase === "PREP_OCUPACAO")
     return { tipo: "ocupar", territorio: sortear(r, territoriosVagos(e)) };
   const t = e.turno;

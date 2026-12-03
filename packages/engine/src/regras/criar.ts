@@ -18,6 +18,13 @@ export interface JogadorInicial {
   readonly cor: CorId;
 }
 
+// `sorteioPelosJogadores`: o distribuidor sai dos dados que cada jogador rola na fase
+// PREP_DISTRIBUIDOR (ação rolarDistribuidor), em vez de ser sorteado aqui. As partidas antigas não
+// têm a opção e são repetidas do log com o sorteio automático.
+export interface OpcoesDaCriacao {
+  readonly sorteioPelosJogadores?: boolean;
+}
+
 export const MINIMO_JOGADORES = 3;
 export const MAXIMO_JOGADORES = 6;
 
@@ -25,12 +32,17 @@ export function criarPartida(
   jogadores: readonly JogadorInicial[],
   parametros: Parametros,
   rng: Rng,
+  opcoes: OpcoesDaCriacao = {},
 ): Resultado {
   try {
     validarEntrada(jogadores, parametros);
     const ctx: Contexto = { estado: estadoInicial(jogadores, parametros), eventos: [], rng };
-    sortearDistribuidor(ctx);
-    distribuirCentros(ctx);
+    if (opcoes.sorteioPelosJogadores === true) {
+      iniciarSorteio(ctx);
+    } else {
+      sortearDistribuidor(ctx);
+      distribuirCentros(ctx);
+    }
     return { ok: true, estado: ctx.estado, eventos: ctx.eventos };
   } catch (e) {
     if (e instanceof RecusaRegra)
@@ -120,6 +132,66 @@ function sortearDistribuidor(ctx: Contexto): void {
     rolagens,
     distribuidor: estado.jogadores[estado.distribuidor]?.id ?? "",
   });
+}
+
+// Sorteio pelos jogadores: todos rolam a primeira rodada, em qualquer ordem.
+function iniciarSorteio(ctx: Contexto): void {
+  const estado = ctx.estado;
+  estado.fase = "PREP_DISTRIBUIDOR";
+  estado.distribuidor = -1;
+  estado.vez = 0;
+  estado.sorteioDistribuidor = {
+    rodadas: [estado.jogadores.map((j) => ({ jogador: j.id, valor: null }))],
+  };
+}
+
+// O dado de um jogador no sorteio (§4.1). Quando todos da rodada rolaram, empatados no maior
+// valor rolam de novo; sem empate, o maior vira o distribuidor e os CEs são distribuídos.
+export function rolarDistribuidor(ctx: Contexto, jogadorId: JogadorId): void {
+  const estado = ctx.estado;
+  const rodadas = estado.sorteioDistribuidor?.rodadas;
+  const rodada = rodadas?.at(-1);
+  exigir(rodadas !== undefined && rodada !== undefined, "FASE_ERRADA", "Não há sorteio em curso");
+  const minha = rodada.find((r) => r.jogador === jogadorId);
+  exigir(minha !== undefined, "NAO_E_SUA_VEZ", "Você não está nesta rodada do sorteio");
+  exigir(minha.valor === null, "NAO_E_SUA_VEZ", "Você já rolou o seu dado");
+  const valor = rolar(ctx.rng, FACES_D6);
+  minha.valor = valor;
+  emitir(ctx, {
+    tipo: "dadoDoDistribuidor",
+    jogador: jogadorId,
+    valor,
+    rodada: rodadas.length - 1,
+  });
+
+  const pendente = rodada.find((r) => r.valor === null);
+  if (pendente !== undefined) {
+    estado.vez = indiceDe(estado, pendente.jogador);
+    return;
+  }
+  const maior = Math.max(...rodada.map((r) => r.valor ?? 0));
+  const empatados = rodada.filter((r) => r.valor === maior).map((r) => r.jogador);
+  if (empatados.length > 1) {
+    rodadas.push(empatados.map((jogador) => ({ jogador, valor: null })));
+    estado.vez = indiceDe(estado, empatados[0] ?? "");
+    emitir(ctx, { tipo: "empateNoSorteio", jogadores: empatados, valor: maior });
+    return;
+  }
+  const vencedor = empatados[0] ?? "";
+  estado.distribuidor = indiceDe(estado, vencedor);
+  estado.vez = estado.distribuidor;
+  emitir(ctx, {
+    tipo: "distribuidorSorteado",
+    rolagens: rodadas.map((r) => r.map((x) => ({ jogador: x.jogador, valor: x.valor ?? 0 }))),
+    distribuidor: vencedor,
+  });
+  distribuirCentros(ctx);
+}
+
+function indiceDe(estado: EstadoPartida, id: JogadorId): number {
+  const i = estado.jogadores.findIndex((j) => j.id === id);
+  if (i < 0) throw new Error(`Jogador ${id} fora da partida`);
+  return i;
 }
 
 // As cartas de CE são distribuídas uma a uma a partir do distribuidor, 2 exércitos em cada CE

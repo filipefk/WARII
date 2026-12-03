@@ -3,6 +3,8 @@
 // (luz no alto à esquerda, quinas sombreadas, pontos cavados) e, ao rolar, quica e troca de face
 // algumas vezes antes de parar no valor sorteado.
 import { useEffect, useId, useState } from "react";
+import type { CorId } from "@warii/engine";
+import { TONS } from "../../ui/cores";
 import { CACA_DELTA, RASTRO_CACA } from "./pecas";
 
 export type TipoDado = "ataque" | "defesa" | "aereo" | "antiaereo";
@@ -90,9 +92,19 @@ const FACES_TERRESTRES = [1, 2, 3, 4, 5, 6] as const;
 const TROCA_MS = 560;
 const INTERVALO_TROCA_MS = 70;
 
-function Simbolos({ tipo, valor, cova }: { tipo: TipoDado; valor: number; cova: string }) {
+function Simbolos({
+  tipo,
+  valor,
+  cova,
+  tintaDaCor,
+}: {
+  tipo: TipoDado;
+  valor: number;
+  cova: string;
+  tintaDaCor: string | undefined;
+}) {
   if (tipo === "ataque" || tipo === "defesa") {
-    const tinta = tipo === "ataque" ? BRANCO : "var(--color-dado-defesa-tinta)";
+    const tinta = tintaDaCor ?? (tipo === "ataque" ? BRANCO : "var(--color-dado-defesa-tinta)");
     return (PONTOS[valor] ?? []).map(([x, y], i) => (
       <g key={i}>
         <circle cx={x} cy={y} r={9} fill={tinta} />
@@ -129,6 +141,9 @@ interface Props {
   rolando?: boolean;
   // Faces mostradas enquanto rola (dados aéreos: as dos parâmetros). Sem elas, o aéreo não troca.
   faces?: readonly number[];
+  // Dado terrestre na cor do exército de um jogador (sorteio do distribuidor): pinta a face com o
+  // tom do jogador e os pontos com o texto que contrasta com ele.
+  cor?: CorId;
   className?: string;
 }
 
@@ -160,7 +175,15 @@ function useFaceRolando(rolando: boolean, faces: readonly number[]): number | nu
   return face;
 }
 
-export function Dado({ tipo, valor, tamanho = 38, rolando = false, faces, className = "" }: Props) {
+export function Dado({
+  tipo,
+  valor,
+  tamanho = 38,
+  rolando = false,
+  faces,
+  cor,
+  className = "",
+}: Props) {
   const terrestre = tipo === "ataque" || tipo === "defesa";
   const girando = useFaceRolando(rolando, faces ?? (terrestre ? FACES_TERRESTRES : []));
   const id = useId().replace(/\W/g, "");
@@ -196,8 +219,9 @@ export function Dado({ tipo, valor, tamanho = 38, rolando = false, faces, classN
         width={94}
         height={94}
         rx={17}
-        fill={COR[tipo]}
-        stroke="rgba(0,0,0,.35)"
+        fill={cor ? TONS[cor].fundo : COR[tipo]}
+        // O dado preto ganha contorno claro para não sumir no fundo escuro.
+        stroke={cor === "preto" ? "rgba(255,255,255,.55)" : "rgba(0,0,0,.35)"}
         strokeWidth={2}
       />
       <rect x={3} y={3} width={94} height={94} rx={17} fill={`url(#${volume})`} />
@@ -220,7 +244,12 @@ export function Dado({ tipo, valor, tamanho = 38, rolando = false, faces, classN
         fill="#fff"
         opacity={0.2}
       />
-      <Simbolos tipo={tipo} valor={girando ?? valor} cova={cova} />
+      <Simbolos
+        tipo={tipo}
+        valor={girando ?? valor}
+        cova={cova}
+        tintaDaCor={cor ? TONS[cor].texto : undefined}
+      />
     </svg>
   );
 }

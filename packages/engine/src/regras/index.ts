@@ -11,12 +11,19 @@ export {
   jogador,
   jogadorDaVez,
   jogadoresAtivos,
+  jogadoresQueAgem,
   jogadorQueAge,
   territoriosDaCarta,
   territoriosDe,
   territoriosVagos,
 } from "./consultas.js";
-export { criarPartida, type JogadorInicial, MAXIMO_JOGADORES, MINIMO_JOGADORES } from "./criar.js";
+export {
+  criarPartida,
+  type JogadorInicial,
+  MAXIMO_JOGADORES,
+  MINIMO_JOGADORES,
+  type OpcoesDaCriacao,
+} from "./criar.js";
 export type * from "./estado.js";
 export type { Evento, TipoEvento } from "./eventos.js";
 export { objetivoCumprido } from "./objetivos.js";

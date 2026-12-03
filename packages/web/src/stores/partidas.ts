@@ -32,6 +32,29 @@ export interface JogoRecebido {
   // Último lote em que alguém usou cartas (reforço, transporte, descarte ou bombardeiros), para o
   // aviso que toda a mesa vê.
   cartasUsadas: { seq: number; eventos: Evento[] } | null;
+  // Fim do sorteio do distribuidor recebido ao vivo: as rolagens (para a janela do sorteio ficar
+  // aberta mais um pouco com o resultado), a hora em que chegou e os CEs distribuídos em seguida.
+  sorteio: SorteioConcluido | null;
+}
+
+export interface SorteioConcluido {
+  seq: number;
+  recebidoEm: number;
+  distribuidor: string;
+  rolagens: readonly (readonly { jogador: string; valor: number }[])[];
+  centros: Extract<Evento, { tipo: "centrosDistribuidos" }>[];
+}
+
+function sorteioConcluido(eventos: Evento[], seq: number): SorteioConcluido | null {
+  const fim = eventos.find((e) => e.tipo === "distribuidorSorteado");
+  if (fim?.tipo !== "distribuidorSorteado") return null;
+  return {
+    seq,
+    recebidoEm: Date.now(),
+    distribuidor: fim.distribuidor,
+    rolagens: fim.rolagens,
+    centros: eventos.filter((e) => e.tipo === "centrosDistribuidos"),
+  };
 }
 
 // Usos de cartas (as cartas usadas são públicas — §9.3).
@@ -63,6 +86,7 @@ export function jogoInicial(visao: VisaoPartida, seq: number): JogoRecebido {
     inicioDaVez: null,
     herdadas: null,
     cartasUsadas: null,
+    sorteio: null,
   };
 }
 
@@ -85,6 +109,7 @@ export function acumularEventos(
     inicioDaVez: avioesRecebidos(visao, eventos, seq) ?? jogo.inicioDaVez,
     herdadas: cartasHerdadas(visao, eventos, seq) ?? jogo.herdadas,
     cartasUsadas: eventos.some(USOU_CARTAS) ? { seq, eventos } : jogo.cartasUsadas,
+    sorteio: sorteioConcluido(eventos, seq) ?? jogo.sorteio,
   };
 }
 

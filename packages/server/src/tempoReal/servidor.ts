@@ -133,7 +133,9 @@ async function escolher(
   await exigirSessaoAtiva(socket);
   await naFila(partidaId, async () => {
     const partida = await partidaAtiva(partidaId);
-    if (partida.estado.fase === "FIM" || partida.seq !== escolha.data.seq) return;
+    // No sorteio do distribuidor não há escolha a transmitir (cada um só rola o seu dado).
+    const fase = partida.estado.fase;
+    if (fase === "FIM" || fase === "PREP_DISTRIBUIDOR" || partida.seq !== escolha.data.seq) return;
     if (jogadorQueAge(partida.estado) !== usuarioId) return;
     guardarEscolha(partidaId, escolha.data);
     socket.to(salaDaPartida(partidaId)).emit("escolha", partidaId, escolha.data);

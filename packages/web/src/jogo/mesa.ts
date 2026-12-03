@@ -32,6 +32,13 @@ export function montarMesa(lobby: PartidaLobbyDto, visao: VisaoPartida): Mesa {
   };
 }
 
+// Jogadores na ordem da mesa a partir do distribuidor (no topo), seguindo pela esquerda, ou seja,
+// o sentido horário das bases aéreas. Antes do sorteio do distribuidor, a partir do assento 0.
+export function ordemDaMesa<J>(visao: { jogadores: readonly J[]; distribuidor: number }): J[] {
+  const inicio = visao.distribuidor >= 0 ? visao.distribuidor : 0;
+  return [...visao.jogadores.slice(inicio), ...visao.jogadores.slice(0, inicio)];
+}
+
 export interface TotaisDoJogador {
   territorios: number;
   exercitos: number;

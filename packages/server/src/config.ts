@@ -1,5 +1,6 @@
 // Configuração do servidor, lida e validada de process.env na inicialização.
 // Se algo estiver faltando ou inválido, o processo encerra antes de abrir a porta.
+import { ESPERA_APOS_SORTEIO_MS } from "@warii/shared";
 import { z } from "zod";
 
 // Valor de exemplo do .env-exemplo: recusado para ninguém subir com ele por descuido.
@@ -46,6 +47,14 @@ const esquema = z.object({
     }),
   // Espera antes de cada jogada de um robô (ms), para quem acompanha ver a jogada.
   ROBO_ATRASO_MS: z.coerce.number().int().min(0).max(10_000).default(900),
+  // Espera dos robôs depois do último dado do sorteio do distribuidor (ms): o tempo em que a
+  // janela com o resultado fica aberta para a mesa (ESPERA_APOS_SORTEIO_MS do front).
+  ROBO_ESPERA_SORTEIO_MS: z.coerce
+    .number()
+    .int()
+    .min(0)
+    .max(60_000)
+    .default(ESPERA_APOS_SORTEIO_MS),
   // Token (Bearer) que libera GET /api/metricas. Sem ele, a rota não existe (404).
   METRICAS_TOKEN: z.string().min(32, "deve ter pelo menos 32 caracteres").optional(),
 });

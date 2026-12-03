@@ -18,7 +18,8 @@ import {
   rolarDefesa,
 } from "./ataqueTerrestre.js";
 import { descartar, reforcarComCartas, transportarComCartas } from "./cartas.js";
-import { jogadorDaVez, jogadorQueAge } from "./consultas.js";
+import { jogadorDaVez, jogadoresQueAgem } from "./consultas.js";
+import { rolarDistribuidor } from "./criar.js";
 import type { Contexto } from "./contexto.js";
 import { deslocar, encerrarAtaques, encerrarJogada } from "./deslocamento.js";
 import type { EstadoPartida, EtapaAerea, Fase, JogadorId } from "./estado.js";
@@ -33,6 +34,7 @@ const DA_VEZ: readonly Fase[] = ["RECEBER", "ATACAR", "DESLOCAR"];
 
 // Fases em que cada ação é aceita.
 const FASES: Readonly<Record<TipoAcao, readonly Fase[]>> = {
+  rolarDistribuidor: ["PREP_DISTRIBUIDOR"],
   ocupar: ["PREP_OCUPACAO"],
   posicionar: ["RECEBER"],
   encerrarRecebimento: ["RECEBER"],
@@ -110,8 +112,10 @@ function exigirSemPendencias(estado: EstadoPartida, tipo: TipoAcao): void {
   }
 }
 
-function executar(ctx: Contexto, acao: Acao): void {
+function executar(ctx: Contexto, jogadorId: JogadorId, acao: Acao): void {
   switch (acao.tipo) {
+    case "rolarDistribuidor":
+      return rolarDistribuidor(ctx, jogadorId);
     case "ocupar":
       return ocupar(ctx, acao.territorio);
     case "posicionar":
@@ -163,8 +167,10 @@ export function aplicarAcao(
     exigir(estado.fase !== "FIM", "PARTIDA_ENCERRADA", "A partida já terminou");
     const indice = estado.jogadores.findIndex((j) => j.id === jogadorId);
     exigir(indice >= 0, "JOGADOR_INEXISTENTE", "Jogador não está na partida");
-    // Fora da vez, só o defensor rolando os próprios dados de defesa ou antiaérea.
-    if (jogadorId !== jogadorQueAge(estado)) {
+    // Fora da vez, só o defensor rolando os próprios dados de defesa ou antiaérea, ou quem ainda
+    // não rolou no sorteio do distribuidor.
+    if (!jogadoresQueAgem(estado).includes(jogadorId)) {
+      exigir(estado.fase !== "PREP_DISTRIBUIDOR", "NAO_E_SUA_VEZ", "Você já rolou o seu dado");
       exigir(indice !== estado.vez, "NAO_E_SUA_VEZ", "Aguardando o defensor rolar os dados");
       exigir(false, "NAO_E_SUA_VEZ", "Não é a sua vez");
     }
@@ -184,7 +190,7 @@ export function aplicarAcao(
       rng,
     };
     fecharConflitoSeOutraAcao(ctx, acao);
-    executar(ctx, acao);
+    executar(ctx, jogadorId, acao);
     verificarFimDeJogo(ctx);
     return { ok: true, estado: ctx.estado, eventos: ctx.eventos };
   } catch (e) {

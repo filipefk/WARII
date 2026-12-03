@@ -14,6 +14,7 @@ import {
 } from "@warii/engine";
 
 export const NOMES_FASES: Readonly<Record<Fase, string>> = {
+  PREP_DISTRIBUIDOR: "Preparação: sorteio do distribuidor",
   PREP_OCUPACAO: "Preparação: ocupação",
   RECEBER: "Recebimento",
   ATACAR: "Ataque",
@@ -43,6 +44,12 @@ function bonusPorContinente(porContinente: Partial<Record<ContinenteId, number>>
 
 export function textoDoEvento(e: Evento, nome: (jogadorId: string) => string): string {
   switch (e.tipo) {
+    case "dadoDoDistribuidor":
+      return `${nome(e.jogador)} tirou ${e.valor} no ${
+        e.rodada === 0 ? "sorteio" : "desempate"
+      } do distribuidor.`;
+    case "empateNoSorteio":
+      return `Empate em ${e.valor} entre ${e.jogadores.map((j) => nome(j)).join(", ")}: rolam de novo.`;
     case "distribuidorSorteado":
       return `${nome(e.distribuidor)} foi sorteado para distribuir as cartas.`;
     case "centrosDistribuidos":

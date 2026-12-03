@@ -1,6 +1,6 @@
 // Tela da partida em andamento ou encerrada: o tabuleiro e o painel lateral (componentes
 // Tabuleiro e InfoTerritorio do sistema). A visão vem do socket; a interação fica em useJogo.
-import type { TerritorioId } from "@warii/engine";
+import { jogadoresQueAgem, type TerritorioId } from "@warii/engine";
 import type { PartidaLobbyDto } from "@warii/shared";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Aviso, Botao, BotaoIcone, Carregando } from "../componentes/basicos";
@@ -23,6 +23,8 @@ import { useAvisoUnico } from "../componentes/jogo/avisoUnico";
 import { AvisoCartasHerdadas } from "../componentes/jogo/CartasHerdadas";
 import { CartasRecebidas } from "../componentes/jogo/CartasRecebidas";
 import { CartasUsadas } from "../componentes/jogo/CartasUsadas";
+import { CentrosRecebidos } from "../componentes/jogo/CentrosRecebidos";
+import { DadosDoSorteio, useSorteioNaTela } from "../componentes/jogo/SorteioDoDistribuidor";
 import { AvisoObjetivoRecebido, useObjetivoRecebido } from "../componentes/jogo/ObjetivoRecebido";
 import { Orientacao, useOrientacao } from "../componentes/jogo/Orientacao";
 import { PainelAcao, PainelDeFora } from "../componentes/jogo/PainelAcao";
@@ -50,6 +52,8 @@ import { montarMesa } from "../jogo/mesa";
 import { useGeografia } from "../mapa/useGeografia";
 import { chaveDaFase, useJogo } from "../stores/jogo";
 import { type JogoRecebido, usePartidas } from "../stores/partidas";
+
+const VAGO = { dono: null, exercitos: 0 } as const;
 
 interface Props {
   partidaId: string;
@@ -119,6 +123,8 @@ export function TelaDoJogo({ partidaId, lobby, presenca, jogo }: Props) {
   const escolha = escolhaRecebida !== null && escolhaRecebida.seq === seq ? escolhaRecebida : null;
   const deFora = useMemo(() => {
     if (!visao || !mesa || etapa.tipo !== "espera") return null;
+    // No sorteio do distribuidor cada um joga o seu dado na mesa: não há painel de quem joga a vez.
+    if (visao.fase === "PREP_DISTRIBUIDOR") return null;
     const v = visaoDeFora(visao);
     return v && !mesa.robo(v.voce) ? v : null;
   }, [visao, mesa, etapa]);
@@ -136,6 +142,12 @@ export function TelaDoJogo({ partidaId, lobby, presenca, jogo }: Props) {
   const avioes = useAvisoUnico("inicioDaVez", partidaId, jogo?.inicioDaVez);
   const cartasUsadas = useAvisoUnico("cartasUsadas", partidaId, jogo?.cartasUsadas);
   const herdadas = useAvisoUnico("herdadas", partidaId, jogo?.herdadas);
+  const centros = useAvisoUnico("centrosRecebidos", partidaId, jogo?.sorteio);
+  const sorteio = useSorteioNaTela(visao, jogo);
+  // Popup individual: só as cartas de CE que eu recebi.
+  const meusCentros =
+    centros.aviso?.centros.find((e) => visao?.voce != null && e.jogador === visao.voce) ?? null;
+  const avisoDosCentros = centros.aviso && meusCentros ? centros.aviso : null;
 
   if (erro) return <Aviso>{erro}</Aviso>;
   if (!visao || !mesa || !geografia || !jogo) return <Carregando texto="Carregando a partida…" />;
@@ -166,6 +178,16 @@ export function TelaDoJogo({ partidaId, lobby, presenca, jogo }: Props) {
     if (invalido) marcarInvalido(invalido);
   };
   const fim = visao.fase === "FIM";
+  const podeJogarDado =
+    visao.fase === "PREP_DISTRIBUIDOR" &&
+    visao.voce !== null &&
+    jogadoresQueAgem(visao).includes(visao.voce);
+  const jogarDado = () => {
+    if (!ocupado) void enviar({ tipo: "rolarDistribuidor" });
+  };
+  // Enquanto os dados do sorteio estão na mesa, o tabuleiro é o palco vazio: os CEs só aparecem
+  // quando ela fecha.
+  const palco = sorteio !== null && !interrompida;
   // Espectador não tem mão nem objetivo.
   const minhasCartas = eu(visao)?.cartas;
   const animacoes = animacoesDoMapa(visao, jogo, mesa);
@@ -215,22 +237,40 @@ export function TelaDoJogo({ partidaId, lobby, presenca, jogo }: Props) {
       <div className="relative h-[62vh] min-w-0 flex-1 min-[861px]:h-full">
         <Tabuleiro
           geografia={geografia}
-          territorio={(t) => ({
-            dono: mesa.cor(visao.territorios[t].dono),
-            exercitos: visao.territorios[t].exercitos,
-          })}
+          territorio={(t) =>
+            palco
+              ? VAGO
+              : {
+                  dono: mesa.cor(visao.territorios[t].dono),
+                  exercitos: visao.territorios[t].exercitos,
+                }
+          }
           bases={visao.jogadores.map((j) =>
             j.eliminado ? null : { dono: j.cor, bombardeiros: j.bombardeirosBase },
           )}
           selecionado={selecionado}
-          marcados={destaques.marcados}
-          opcoes={destaques.opcoes}
-          destacarVagos={visao.fase === "PREP_OCUPACAO" && !interrompida}
+          marcados={palco ? undefined : destaques.marcados}
+          opcoes={palco ? undefined : destaques.opcoes}
+          destacarVagos={visao.fase === "PREP_OCUPACAO" && !interrompida && !palco}
           voo={animacoes.voo}
           volta={animacoes.volta}
           explosoes={animacoes.explosoes}
           onClicar={clicar}
           cantoInferiorEsquerdo={<PainelMesa visao={visao} mesa={mesa} presenca={presenca} />}
+          sobreAMesa={
+            palco && sorteio ? (
+              <DadosDoSorteio
+                geografia={geografia}
+                sorteio={sorteio}
+                visao={visao}
+                mesa={mesa}
+                ultimos={jogo.ultimos}
+                seqEventos={jogo.seqEventos}
+                ocupado={ocupado}
+                onJogar={jogarDado}
+              />
+            ) : undefined
+          }
         />
         {bandeja && (
           <BandejaDeCartas
@@ -254,6 +294,25 @@ export function TelaDoJogo({ partidaId, lobby, presenca, jogo }: Props) {
         ) : interrompida ? (
           <div className="mt-espaco-3">
             <Aviso tipo="info">A partida foi encerrada pelo administrador, sem vencedor.</Aviso>
+          </div>
+        ) : visao.fase === "PREP_DISTRIBUIDOR" ? (
+          <div className="mt-espaco-3">
+            <p className="dica">
+              Cada jogador joga o seu dado sobre o tabuleiro; o maior número distribui as cartas.
+              Empatados no maior jogam de novo.
+            </p>
+            {podeJogarDado && (
+              <div className="mt-espaco-3">
+                <Botao destaque ocupado={ocupado} onClick={jogarDado}>
+                  Jogar dado
+                </Botao>
+              </div>
+            )}
+            {erroAcao && (
+              <div className="mt-espaco-3">
+                <Aviso>{erroAcao}</Aviso>
+              </div>
+            )}
           </div>
         ) : deFora && etapaDeFora ? (
           <PainelDeFora
@@ -346,6 +405,15 @@ export function TelaDoJogo({ partidaId, lobby, presenca, jogo }: Props) {
           }
         />
       )}
+      {avisoDosCentros && meusCentros && !sorteio && !fim && (
+        <CentrosRecebidos
+          aviso={avisoDosCentros}
+          meus={meusCentros}
+          mesa={mesa}
+          geografia={geografia}
+          onFechar={centros.fechar}
+        />
+      )}
       {herdadas.aviso && !fim && !combateVisivel && (
         <AvisoCartasHerdadas aviso={herdadas.aviso} onFechar={herdadas.fechar} />
       )}
@@ -361,6 +429,8 @@ export function TelaDoJogo({ partidaId, lobby, presenca, jogo }: Props) {
         <AvioesRecebidos aviso={avioes.aviso} onFechar={avioes.fechar} />
       )}
       {objetivo.aviso &&
+        !sorteio &&
+        !avisoDosCentros &&
         !herdadas.aviso &&
         !avioes.aviso &&
         !cartasUsadas.aviso &&
@@ -369,6 +439,8 @@ export function TelaDoJogo({ partidaId, lobby, presenca, jogo }: Props) {
           <AvisoObjetivoRecebido aviso={objetivo.aviso} onFechar={objetivo.fechar} />
         )}
       {orientacao.mensagem &&
+        !sorteio &&
+        !avisoDosCentros &&
         !objetivo.aviso &&
         !herdadas.aviso &&
         !avioes.aviso &&

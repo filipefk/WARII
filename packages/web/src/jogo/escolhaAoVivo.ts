@@ -31,6 +31,7 @@ export function useTransmitirEscolha(
     visao !== undefined &&
     seq !== undefined &&
     visao.fase !== "FIM" &&
+    visao.fase !== "PREP_DISTRIBUIDOR" &&
     euSouDaVez(visao) &&
     jogadorQueAge(visao) === visao.voce;
 

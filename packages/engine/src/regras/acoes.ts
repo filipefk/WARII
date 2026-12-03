@@ -5,6 +5,8 @@ import type { CartaId } from "../data/cartas.js";
 import type { TerritorioId } from "../data/territorios.js";
 
 export type Acao =
+  // Preparação: o dado de cada jogador no sorteio do distribuidor (§4.1).
+  | { readonly tipo: "rolarDistribuidor" }
   // Preparação: ocupação dos vagos (§4.4).
   | { readonly tipo: "ocupar"; readonly territorio: TerritorioId }
   // Recebimento (§6).

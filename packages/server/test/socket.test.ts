@@ -9,6 +9,7 @@ import {
   type Acao,
   type EstadoPartida,
   IDS_TERRITORIOS,
+  jogadoresQueAgem,
   jogadorQueAge,
   OBJETIVO_SUBSTITUTO_DESTRUIR,
   type Rng,
@@ -95,6 +96,23 @@ function daVez(estado: EstadoPartida, jogadores: readonly Jogador[]): Jogador {
     jogadores.find((j) => j.conta.id === id),
     "cliente do jogador da vez",
   );
+}
+
+// Cada jogador rola o seu dado no sorteio do distribuidor, do último pendente para o primeiro
+// (a ordem não importa), até a partida chegar à ocupação. Devolve o seq em que ela parou.
+async function passarSorteio(partidaId: string, jogadores: readonly Jogador[]): Promise<number> {
+  for (;;) {
+    const { estado, seq } = await verPartida(partidaId);
+    if (estado.fase !== "PREP_DISTRIBUIDOR") return seq;
+    const id = obter(jogadoresQueAgem(estado).at(-1), "quem rola");
+    const quem = obter(
+      jogadores.find((j) => j.conta.id === id),
+      "cliente de quem rola",
+    );
+    assert.deepEqual(await agir(quem.cliente, partidaId, { tipo: "rolarDistribuidor" }), {
+      ok: true,
+    });
+  }
 }
 
 async function seqNoBanco(partidaId: string): Promise<number> {
@@ -214,8 +232,33 @@ describe("servidor de partida (Socket.IO)", { skip: motivoSemBanco, concurrency:
     assert.equal(intruso.escuta.mensagens.length, 0);
   });
 
+  test("sorteio do distribuidor: todos rolam, em qualquer ordem, e a partida segue", async () => {
+    const { partidaId, jogadores } = await partidaEmJogo(3);
+    const { estado } = await verPartida(partidaId);
+    assert.equal(estado.fase, "PREP_DISTRIBUIDOR");
+    assert.equal(jogadoresQueAgem(estado).length, 3);
+    const primeiro = obter(jogadores[2], "jogador");
+    assert.deepEqual(await agir(primeiro.cliente, partidaId, { tipo: "rolarDistribuidor" }), {
+      ok: true,
+    });
+    assert.equal(
+      codigo(await agir(primeiro.cliente, partidaId, { tipo: "rolarDistribuidor" })),
+      "NAO_E_SUA_VEZ",
+    );
+    for (const j of jogadores) {
+      const evs = await j.escuta.esperarEventos(partidaId, 1);
+      assert.ok(evs.some((e) => e.tipo === "dadoDoDistribuidor"));
+    }
+    await passarSorteio(partidaId, jogadores);
+    const depois = (await verPartida(partidaId)).estado;
+    assert.equal(depois.fase, "PREP_OCUPACAO");
+    assert.ok(depois.distribuidor >= 0);
+    assert.equal(depois.vez, depois.distribuidor);
+  });
+
   test("ações: validação, vez, gravação no log e eventos para todos", async () => {
     const { partidaId, jogadores, contas } = await partidaEmJogo(3);
+    const base = await passarSorteio(partidaId, jogadores);
     const { estado } = await verPartida(partidaId);
     const daVezAgora = daVez(estado, jogadores);
     const outro = obter(
@@ -237,31 +280,34 @@ describe("servidor de partida (Socket.IO)", { skip: motivoSemBanco, concurrency:
     // Conectado, mas sem ter entrado na partida.
     const semEntrar = await conectarJogador(obter(contas[0], "conta"));
     assert.equal(codigo(await agir(semEntrar.cliente, partidaId, acao)), "FORA_DA_PARTIDA");
-    assert.equal(await seqNoBanco(partidaId), 0);
+    assert.equal(await seqNoBanco(partidaId), base);
 
     assert.deepEqual(await agir(daVezAgora.cliente, partidaId, acao), { ok: true });
-    assert.equal(await seqNoBanco(partidaId), 1);
+    assert.equal(await seqNoBanco(partidaId), base + 1);
     const log = await pool.query<{ usuario_id: string; tipo: string }>(
-      "SELECT usuario_id, tipo FROM acoes_partida WHERE partida_id = $1 AND seq = 1",
-      [partidaId],
+      "SELECT usuario_id, tipo FROM acoes_partida WHERE partida_id = $1 AND seq = $2",
+      [partidaId, base + 1],
     );
     assert.deepEqual(log.rows, [{ usuario_id: daVezAgora.conta.id, tipo: acao.tipo }]);
-    for (const j of jogadores) assert.ok((await j.escuta.esperarEventos(partidaId, 1)).length > 0);
+    for (const j of jogadores) {
+      assert.ok((await j.escuta.esperarEventos(partidaId, base + 1)).length > 0);
+    }
     assert.equal(semEntrar.escuta.mensagens.filter((m) => m.nome === "eventos").length, 0);
   });
 
   test("escolhas em andamento: só de quem age, no seq atual, sem ids de cartas", async () => {
     const { partidaId, jogadores } = await partidaEmJogo(3);
+    const base = await passarSorteio(partidaId, jogadores);
     const { estado } = await verPartida(partidaId);
     const quemAge = daVez(estado, jogadores);
     const outros = jogadores.filter((j) => j !== quemAge);
     // De quem não age e com ids de cartas: ignoradas.
-    obter(outros[0], "outro").cliente.emit("escolha", partidaId, escolhaDeTeste("argentina"));
+    obter(outros[0], "outro").cliente.emit("escolha", partidaId, escolhaDeTeste("argentina", base));
     const comCartas: Escolha = JSON.parse(
-      JSON.stringify({ ...escolhaDeTeste("peru"), cartas: ["alasca"] }),
+      JSON.stringify({ ...escolhaDeTeste("peru", base), cartas: ["alasca"] }),
     );
     quemAge.cliente.emit("escolha", partidaId, comCartas);
-    quemAge.cliente.emit("escolha", partidaId, escolhaDeTeste("brasil"));
+    quemAge.cliente.emit("escolha", partidaId, escolhaDeTeste("brasil", base));
     for (const j of outros) {
       assert.equal((await j.escuta.esperarEscolha(partidaId)).origem, "brasil");
       assert.deepEqual(
@@ -282,7 +328,7 @@ describe("servidor de partida (Socket.IO)", { skip: motivoSemBanco, concurrency:
         ok: true,
       },
     );
-    quemAge.cliente.emit("escolha", partidaId, escolhaDeTeste("peru", 0));
+    quemAge.cliente.emit("escolha", partidaId, escolhaDeTeste("peru", base));
     const depois = await conectarJogador(obter(outros[1], "outro").conta, partidaId);
     await depois.escuta.esperarEstado(partidaId);
     assert.equal(depois.escuta.escolhas().length, 0, "nada de escolha velha");

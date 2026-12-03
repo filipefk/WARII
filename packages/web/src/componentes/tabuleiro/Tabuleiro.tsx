@@ -53,6 +53,16 @@ export interface VooNoMapa {
   abatidosNaChegada?: number;
 }
 
+// Geometria da mesa, fixa na tela, para o que se desenha sobre o tabuleiro (os dados do sorteio):
+// a base aérea de cada assento e o centro do radar, em coordenadas do SVG.
+export interface GeometriaDaMesa {
+  largura: number;
+  altura: number;
+  centro: readonly [number, number];
+  // Posição da base de cada assento (índice em `bases`).
+  bases: readonly (readonly [number, number])[];
+}
+
 export interface ExplosoesNoMapa {
   // Identifica o lote (as explosões tocam uma vez por lote).
   seq: number;
@@ -91,6 +101,10 @@ interface Props {
   onClicar?: (territorio: TerritorioId | null) => void;
   // Painel HTML no canto inferior esquerdo (Pacífico), fora do zoom: some ao aproximar.
   cantoInferiorEsquerdo?: ReactNode;
+  // Camada HTML do tamanho do tabuleiro, fixa na tela (fora do zoom), acima das bases, em
+  // coordenadas do SVG (ver `geometriaDaMesa`): os dados do sorteio do distribuidor. Só o que tiver
+  // `pointer-events` próprio recebe cliques.
+  sobreAMesa?: ReactNode;
   // Enquadra só estes territórios (com uma folga em volta), sem zoom nem arraste: o mapa da
   // janela de combate.
   foco?: readonly TerritorioId[] | null;
@@ -196,6 +210,32 @@ const POSICOES_BASES = (largura: number, altura: number): [number, number][] => 
   [largura - 230, altura - 34],
 ];
 
+// Vaga (índice em POSICOES_BASES) de cada assento da mesa. Os assentos seguem o sentido horário
+// em volta do tabuleiro (o seguinte é o jogador "à esquerda"), espalhados quando há menos de 6:
+// 0 alto-esq., 1 alto-centro, 2 alto-dir., 3 baixo-esq., 4 baixo-centro, 5 baixo-dir.
+const VAGAS_POR_QUANTIDADE: Readonly<Record<number, readonly number[]>> = {
+  3: [0, 2, 4],
+  4: [0, 2, 5, 3],
+  5: [0, 1, 2, 5, 3],
+  6: [0, 1, 2, 5, 4, 3],
+};
+
+export function vagasDasBases(jogadores: number): readonly number[] {
+  return VAGAS_POR_QUANTIDADE[jogadores] ?? [0, 1, 2, 3, 4, 5].slice(0, jogadores);
+}
+
+// Centro do radar e base aérea de cada assento, nas coordenadas do tabuleiro.
+export function geometriaDaMesa(geografia: Geografia, assentos: number): GeometriaDaMesa {
+  const { largura, altura } = geografia;
+  const vagas = POSICOES_BASES(largura, altura);
+  return {
+    largura,
+    altura,
+    centro: [largura / 2, altura / 2 + 10],
+    bases: vagasDasBases(assentos).map((v): [number, number] => vagas[v] ?? [largura / 2, 40]),
+  };
+}
+
 const ANEIS = [120, 230, 340, 450, 560];
 
 function Radar({ largura, altura }: { largura: number; altura: number }) {
@@ -283,6 +323,7 @@ export function Tabuleiro({
   explosoes = null,
   onClicar,
   cantoInferiorEsquerdo,
+  sobreAMesa,
   foco = null,
 }: Props) {
   const { largura, altura, periodo } = geografia;
@@ -400,7 +441,10 @@ export function Tabuleiro({
   };
   // No foco não há moldura: o recorte pode passar da borda do tabuleiro (Bering).
   const recorte = comFoco ? undefined : "url(#tabuleiro-moldura)";
-  const posicoes = POSICOES_BASES(largura, altura);
+  const vagas = POSICOES_BASES(largura, altura);
+  const vagaDoAssento = vagasDasBases(bases.length);
+  // Posição na tela da base de cada assento (índice em `bases`).
+  const posicoes = vagaDoAssento.map((v): [number, number] => vagas[v] ?? [largura / 2, 40]);
   // Alvo de uma esquadrilha na tela: a cópia do território mais perto da base de partida.
   const naTela = (base: number, alvo: TerritorioId): [number, number] => {
     const de = posicoes[base] ?? [largura / 2, 40];
@@ -625,8 +669,9 @@ export function Tabuleiro({
 
       {/* Bases aéreas fixas na tela: são da moldura do tabuleiro, não do mundo. */}
       <g>
-        {posicoes.map(([x, y], i) => {
-          const base = bases[i] ?? null;
+        {vagas.map(([x, y], i) => {
+          const assento = vagaDoAssento.indexOf(i);
+          const base = assento >= 0 ? (bases[assento] ?? null) : null;
           return (
             <BaseAerea
               key={i}
@@ -691,6 +736,11 @@ export function Tabuleiro({
           para={naTela(explosoes.base, explosoes.alvo)}
           explosoes={explosoes}
         />
+      )}
+      {sobreAMesa && !comFoco && (
+        <foreignObject x={0} y={0} width={largura} height={altura}>
+          <div className="pointer-events-none relative h-full w-full">{sobreAMesa}</div>
+        </foreignObject>
       )}
       {cantoInferiorEsquerdo && semZoom && !comFoco && (
         // Entre a costa do Pacífico e a base aérea de baixo; o conteúdo se apoia no pé da área.

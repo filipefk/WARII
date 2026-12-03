@@ -8,6 +8,19 @@ import type { Fase, JogadorId } from "./estado.js";
 
 export type Evento =
   // Preparação
+  // Dado de um jogador no sorteio do distribuidor; `rodada` 0 é a primeira, as outras desempates.
+  | {
+      readonly tipo: "dadoDoDistribuidor";
+      readonly jogador: JogadorId;
+      readonly valor: number;
+      readonly rodada: number;
+    }
+  // Empate no maior valor: só estes rolam de novo.
+  | {
+      readonly tipo: "empateNoSorteio";
+      readonly jogadores: readonly JogadorId[];
+      readonly valor: number;
+    }
   | {
       readonly tipo: "distribuidorSorteado";
       // Uma lista por rodada de desempate.

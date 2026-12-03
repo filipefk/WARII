@@ -9,7 +9,14 @@ import {
   type TerritorioId,
   territoriosDoContinente,
 } from "../data/territorios.js";
-import type { EstadoJogador, EstadoPartida, EstadoTurno, JogadorId } from "./estado.js";
+import type {
+  EstadoJogador,
+  EstadoPartida,
+  EstadoTurno,
+  Fase,
+  JogadorId,
+  SorteioDistribuidor,
+} from "./estado.js";
 import { naoAlcancavel } from "./util.js";
 
 export function jogador(estado: EstadoPartida, id: JogadorId): EstadoJogador | undefined {
@@ -36,6 +43,23 @@ export function jogadorQueAge(estado: {
   const j = estado.jogadores[estado.vez];
   if (j === undefined) throw new Error(`Estado corrompido: vez ${estado.vez} sem jogador`);
   return j.id;
+}
+
+// Quem pode agir agora. Só no sorteio do distribuidor há vários: todos os da rodada atual que
+// ainda não rolaram, em qualquer ordem. Fora dele, só jogadorQueAge(). Aceita também a visão.
+export function jogadoresQueAgem(estado: {
+  readonly fase: Fase;
+  readonly vez: number;
+  readonly jogadores: readonly { readonly id: JogadorId }[];
+  readonly turno: EstadoTurno;
+  readonly sorteioDistribuidor?: SorteioDistribuidor | null;
+}): JogadorId[] {
+  if (estado.fase === "PREP_DISTRIBUIDOR") {
+    const rodada = estado.sorteioDistribuidor?.rodadas.at(-1) ?? [];
+    return rodada.filter((r) => r.valor === null).map((r) => r.jogador);
+  }
+  if (estado.fase === "FIM") return [];
+  return [jogadorQueAge(estado)];
 }
 
 export function jogadoresAtivos(estado: EstadoPartida): EstadoJogador[] {

@@ -99,3 +99,7 @@ export interface LogDetalhadoDto {
   nomeArquivo: string;
   texto: string;
 }
+
+// Depois do último dado do sorteio do distribuidor, a janela com o resultado fica aberta este tempo
+// para toda a mesa; os robôs também esperam por ele antes da primeira ocupação.
+export const ESPERA_APOS_SORTEIO_MS = 5_000;

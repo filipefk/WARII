@@ -127,6 +127,9 @@ function Silhueta({ carta, geografia }: { carta: CartaDeTroca; geografia: Geogra
   );
 }
 
+// Largura das cartas de troca nas janelas que as mostram (galeria, cartas usadas, CEs recebidos).
+export const LARGURA_CARTA_NA_JANELA = 118;
+
 interface Props {
   carta: CartaDeTroca;
   geografia: Geografia;

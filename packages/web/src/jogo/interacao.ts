@@ -429,7 +429,10 @@ function transporte(visao: VisaoPartida, i: Interacao): Etapa {
 }
 
 export function derivarEtapa(visao: VisaoPartida, i: Interacao): Etapa {
-  if (visao.fase === "FIM" || visao.voce === null) return { tipo: "espera" };
+  // No sorteio do distribuidor o dado é rolado na janela do sorteio, não pelo painel.
+  if (visao.fase === "FIM" || visao.fase === "PREP_DISTRIBUIDOR" || visao.voce === null) {
+    return { tipo: "espera" };
+  }
   // Rolagem do defensor: só ele age até rolar.
   const { ataqueTerrestre, ataqueAereo } = visao.turno;
   if (jogadorQueAge(visao) !== visao.voce) return { tipo: "espera" };

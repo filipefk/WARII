@@ -590,6 +590,7 @@ export async function iniciarPartida(
     const criacao: AcaoCriacao = {
       participantes: comCor,
       parametros: parametrosAtuais(travada.partida.parametros),
+      sorteioPelosJogadores: true,
     };
     const { rng, sorteios } = gravarRng(rngCrypto());
     const { jogadores, resultado } = montarPartida(criacao, rng);

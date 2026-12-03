@@ -509,6 +509,14 @@
     transform-origin: 50% 50%;
     animation: dado-rolando 0.85s cubic-bezier(0.25, 0.7, 0.3, 1);
   }
+  /* Sorteio do distribuidor sobre o tabuleiro: o dado sai da base aérea do jogador (--dx, --dy
+     até o ponto de pouso) e cai girando; no desempate, volta para a mão de quem joga de novo. */
+  .dado-lancado {
+    animation: dado-lancado 0.9s cubic-bezier(0.2, 0.7, 0.3, 1) both;
+  }
+  .dado-recolhido {
+    animation: dado-recolhido 0.45s ease-in both;
+  }
 
   /* Galeria de cartas e dados: a peça amplia no hover (componentes CartaTroca e Dado). */
   .galeria-carta .carta-troca {
@@ -939,6 +947,54 @@
   100% {
     transform: none;
     filter: drop-shadow(0 3px 5px rgba(0, 0, 0, 0.55));
+  }
+}
+
+@keyframes dado-lancado {
+  0% {
+    transform: translate(var(--dx), var(--dy)) rotate(-540deg) scale(0.6);
+    opacity: 0;
+  }
+  15% {
+    opacity: 1;
+  }
+  100% {
+    transform: rotate(var(--giro, 0deg));
+    opacity: 1;
+  }
+}
+
+@keyframes dado-recolhido {
+  0% {
+    transform: rotate(var(--giro, 0deg));
+    opacity: 1;
+  }
+  100% {
+    transform: translate(var(--dx), var(--dy)) rotate(180deg) scale(0.6);
+    opacity: 0;
+  }
+}
+
+/* Botão "Jogar dado" do sorteio do distribuidor: a borda âmbar pulsa para chamar o jogador. */
+@keyframes chamar-atencao {
+  0% {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 0;
+  }
+  100% {
+    outline: 2px solid transparent;
+    outline-offset: 8px;
+  }
+}
+.chamar-atencao:not(:disabled) {
+  animation: chamar-atencao 1.6s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dado-lancado,
+  .dado-recolhido,
+  .chamar-atencao:not(:disabled) {
+    animation: none;
   }
 }
 

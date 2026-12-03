@@ -50,7 +50,10 @@ function Conteudo({ id }: { id: string }) {
       <>
         <span>
           {palavras.join(" ")}{" "}
-          <b className="font-extrabold" style={{ color: TONS[destruir.cor].fundo, textShadow: halo }}>
+          <b
+            className="font-extrabold"
+            style={{ color: TONS[destruir.cor].fundo, textShadow: halo }}
+          >
             {cor}
           </b>
         </span>

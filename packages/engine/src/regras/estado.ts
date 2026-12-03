@@ -10,10 +10,19 @@ import type { Parametros } from "./parametros.js";
 
 export type JogadorId = string;
 
+// PREP_DISTRIBUIDOR: cada jogador rola o seu dado para escolher o distribuidor (§4.1), todos ao
+// mesmo tempo; só nas partidas criadas com `sorteioPelosJogadores` (nas outras é automático).
 // PREP_OCUPACAO: ocupação dos territórios vagos, 1 exército por vez (§4.4).
 // RECEBER → ATACAR → DESLOCAR: fases da vez (§5). FIM: partida encerrada.
-// Sorteio do distribuidor, distribuição dos CEs, objetivos e compra de cartas são automáticos.
-export type Fase = "PREP_OCUPACAO" | "RECEBER" | "ATACAR" | "DESLOCAR" | "FIM";
+// Distribuição dos CEs, objetivos e compra de cartas são automáticos.
+export type Fase =
+  "PREP_DISTRIBUIDOR" | "PREP_OCUPACAO" | "RECEBER" | "ATACAR" | "DESLOCAR" | "FIM";
+
+// Rolagens do sorteio do distribuidor (§4.1): uma lista por rodada; a primeira tem todos os
+// jogadores e cada desempate só os empatados no maior valor. `valor` null = ainda não rolou.
+export interface SorteioDistribuidor {
+  rodadas: { readonly jogador: JogadorId; valor: number | null }[][];
+}
 
 export interface EstadoTerritorio {
   // null só durante a preparação (território vago).
@@ -107,6 +116,7 @@ export interface EstadoPartida {
   jogadores: EstadoJogador[];
   // Índice, em `jogadores`, de quem tem a vez (ou de quem ocupa na preparação).
   vez: number;
+  // -1 enquanto os jogadores rolam os dados do sorteio (PREP_DISTRIBUIDOR).
   distribuidor: number;
   // Quem abre cada rodada (§4.6). -1 durante a preparação.
   primeiroJogador: number;
@@ -116,6 +126,8 @@ export interface EstadoPartida {
   descarte: CartaId[];
   turno: EstadoTurno;
   vencedor: JogadorId | null;
+  // Sorteio do distribuidor rolado pelos jogadores; ausente (ou null) quando foi automático.
+  sorteioDistribuidor?: SorteioDistribuidor | null;
   readonly parametros: Parametros;
 }
 

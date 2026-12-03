@@ -3,7 +3,7 @@
 // ação ao robô do engine (`decidirAcao`, que só vê a visão dele) e a aplica pelo mesmo caminho das
 // ações humanas (`aplicarEGravar`, na fila da partida). Repete até a ação caber a um humano ou a
 // partida acabar.
-import { decidirAcao, jogadorQueAge, visaoDoJogador } from "@warii/engine";
+import { decidirAcao, jogadoresQueAgem, visaoDoJogador } from "@warii/engine";
 import type { FastifyBaseLogger } from "fastify";
 import { auditar } from "../auditoria.js";
 import { config } from "../config.js";
@@ -29,6 +29,9 @@ const agendados = new Map<string, NodeJS.Timeout>();
 // Contagem de ações da vez atual de cada partida ("rodada:vez" → quantidade).
 const contagens = new Map<string, { vez: string; acoes: number }>();
 const travadas = new Set<string>();
+// Quando terminou o sorteio do distribuidor em cada partida: a mesa ainda vê o resultado na
+// janela, então os robôs esperam ROBO_ESPERA_SORTEIO_MS antes de agir.
+const sorteiosConcluidos = new Map<string, number>();
 
 export function iniciarRobos(io: ServidorIo, log: FastifyBaseLogger): void {
   piloto = { io, log };
@@ -40,6 +43,7 @@ export function pararRobos(): void {
   agendados.clear();
   contagens.clear();
   travadas.clear();
+  sorteiosConcluidos.clear();
 }
 
 // Esquece a partida (encerrada ou apagada pelo administrador): cancela a jogada agendada.
@@ -48,16 +52,33 @@ export function esquecerRobo(partidaId: string): void {
   agendados.delete(partidaId);
   contagens.delete(partidaId);
   travadas.delete(partidaId);
+  sorteiosConcluidos.delete(partidaId);
+}
+
+export function avisarSorteioConcluido(partidaId: string): void {
+  sorteiosConcluidos.set(partidaId, Date.now());
+}
+
+// Tempo que ainda falta da espera depois do sorteio (0 = pode jogar).
+function esperaDoSorteio(partidaId: string): number {
+  const em = sorteiosConcluidos.get(partidaId);
+  if (em === undefined) return 0;
+  const falta = em + config.ROBO_ESPERA_SORTEIO_MS - Date.now();
+  if (falta <= 0) sorteiosConcluidos.delete(partidaId);
+  return Math.max(0, falta);
 }
 
 // Agenda a próxima jogada se a vez for de um robô. Pode ser chamada à vontade: há no máximo um
 // agendamento por partida, e a conferência da vez é feita na hora de jogar.
 export function agendarRobo(partidaId: string): void {
   if (piloto === null || agendados.has(partidaId) || travadas.has(partidaId)) return;
-  const temporizador = setTimeout(() => {
-    agendados.delete(partidaId);
-    void jogar(partidaId);
-  }, config.ROBO_ATRASO_MS);
+  const temporizador = setTimeout(
+    () => {
+      agendados.delete(partidaId);
+      void jogar(partidaId);
+    },
+    Math.max(config.ROBO_ATRASO_MS, esperaDoSorteio(partidaId)),
+  );
   temporizador.unref();
   agendados.set(partidaId, temporizador);
 }
@@ -78,10 +99,16 @@ async function jogar(partidaId: string): Promise<void> {
       const partida = await partidaAtiva(partidaId);
       const estado = partida.estado;
       if (estado.fase === "FIM") return false;
-      const roboId = jogadorQueAge(estado);
-      if (!partida.robos.has(roboId)) return false;
+      // Agendado antes de o sorteio terminar: espera a janela do resultado fechar.
+      if (esperaDoSorteio(partidaId) > 0) return true;
+      // No sorteio do distribuidor vários podem agir; os robôs rolam um de cada vez.
+      const roboId = jogadoresQueAgem(estado).find((id) => partida.robos.has(id));
+      if (roboId === undefined) return false;
 
-      const vez = `${estado.rodada}:${estado.vez}`;
+      const vez =
+        estado.fase === "PREP_DISTRIBUIDOR"
+          ? `sorteio:${estado.sorteioDistribuidor?.rodadas.length ?? 0}`
+          : `${estado.rodada}:${estado.vez}`;
       const contagem = contagens.get(partidaId);
       const acoes = contagem?.vez === vez ? contagem.acoes + 1 : 1;
       contagens.set(partidaId, { vez, acoes });

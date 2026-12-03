@@ -7,7 +7,7 @@ import { USOU_CARTAS } from "../../stores/partidas";
 import { textoDoEvento } from "../../ui/textosEventos";
 import { Botao } from "../basicos";
 import { JanelaPopup } from "../JanelaPopup";
-import { CartaTroca } from "../tabuleiro/CartaTroca";
+import { CartaTroca, LARGURA_CARTA_NA_JANELA } from "../tabuleiro/CartaTroca";
 
 const COMO: Partial<Record<Evento["tipo"], string>> = {
   reforcoComCartas: "Reforço",
@@ -33,7 +33,7 @@ export function CartasUsadas({
       fecharSozinha
       chave={`cartasUsadas:${aviso.seq}`}
       titulo="Cartas usadas"
-      largura="max-w-[560px]"
+      largura="max-w-[620px]"
       onEsc={onFechar}
     >
       {usos.map((e, k) => {
@@ -41,11 +41,16 @@ export function CartasUsadas({
         return (
           <div key={k} className={k > 0 ? "mt-espaco-5 border-t border-border pt-espaco-5" : ""}>
             <p className="secao">{COMO[e.tipo]}</p>
-            <div className="mt-espaco-2 flex flex-wrap gap-espaco-2">
+            <div className="mt-espaco-2 flex flex-wrap gap-espaco-6">
               {e.cartas.map((id) => {
                 const carta = cartaDeTroca(id);
                 return carta ? (
-                  <CartaTroca key={id} carta={carta} geografia={geografia} largura={70} />
+                  <CartaTroca
+                    key={id}
+                    carta={carta}
+                    geografia={geografia}
+                    largura={LARGURA_CARTA_NA_JANELA}
+                  />
                 ) : null;
               })}
             </div>

@@ -15,7 +15,7 @@ import { Fragment, useState } from "react";
 import type { Geografia } from "../../mapa/geografia";
 import { Abas, Modal } from "../Modal";
 import { CartaObjetivo } from "../tabuleiro/CartaObjetivo";
-import { CartaTroca } from "../tabuleiro/CartaTroca";
+import { CartaTroca, LARGURA_CARTA_NA_JANELA } from "../tabuleiro/CartaTroca";
 import { Dado, rotuloDaFace, type TipoDado } from "../tabuleiro/Dado";
 
 type GrupoDeCartas = "ce" | "territorios" | "continentes" | "numericas";
@@ -118,7 +118,7 @@ function CartasDeTroca({ geografia, filtro }: { geografia: Geografia; filtro: Fi
                 key={c.id}
                 className="galeria-carta flex flex-col items-center gap-espaco-2 text-center"
               >
-                <CartaTroca carta={c} geografia={geografia} largura={118} />
+                <CartaTroca carta={c} geografia={geografia} largura={LARGURA_CARTA_NA_JANELA} />
                 <div className="text-dica leading-[1.3]">
                   <Legenda carta={c} />
                 </div>

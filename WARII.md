@@ -141,6 +141,7 @@ A ordem abaixo é a do manual. 📘 MANUAL × VÍDEO: no vídeo os objetivos sã
 ### 4.1 Cores e distribuidor
 1. Cada jogador escolhe uma cor, por sorteio ou de comum acordo. As cores sem jogador saem do jogo.
 2. Cada jogador rola um dado. O maior valor vira o **distribuidor**. Em caso de empate no maior valor, só os empatados rolam de novo (prática comum; o manual não trata do empate).
+3. Na versão online, todos rolam o seu dado (na cor do exército) ao mesmo tempo, na janela do sorteio. Cada jogador senta junto da **base aérea da sua cor**, e "à esquerda" é a base seguinte no **sentido horário** em volta do tabuleiro.
 
 ### 4.2 Distribuição dos centros estratégicos
 1. O distribuidor separa as **12 cartas de CE**, embaralha e distribui uma a uma, **começando por si próprio** e seguindo pelo jogador à sua esquerda.

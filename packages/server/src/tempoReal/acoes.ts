@@ -18,7 +18,7 @@ import { contarAcao } from "../metricas.js";
 import { rngCrypto } from "../partidas/rng.js";
 import { emitirEstado } from "./emissao.js";
 import { descartarPartida, guardarPartida, naFila, partidaAtiva } from "./partidasAtivas.js";
-import { agendarRobo } from "./robos.js";
+import { agendarRobo, avisarSorteioConcluido } from "./robos.js";
 import { salaDoJogador, type ServidorIo } from "./tipos.js";
 
 // Ações no máximo entre dois snapshots (além dos gravados a cada nova vez e no fim).
@@ -122,6 +122,9 @@ export async function aplicarEGravar(
   }
 
   if (terminou) auditar(log, "partida_encerrada", { partidaId, vencedorId: novo.vencedor, seq });
+  if (resultado.eventos.some((e) => e.tipo === "distribuidorSorteado")) {
+    avisarSorteioConcluido(partidaId);
+  }
   guardarPartida(partidaId, {
     estado: novo,
     seq,
