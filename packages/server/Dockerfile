@@ -23,7 +23,8 @@ RUN test -f packages/server/drizzle/meta/_journal.json
 # ---- produção: só dependências de produção, o bundle e as migrations, sem root ----
 FROM node:24-alpine
 WORKDIR /app
-RUN corepack enable
+# Fonte para os textos da imagem de prévia das gravações (src/gravacoes/imagem.ts, resvg).
+RUN corepack enable && apk add --no-cache font-dejavu
 
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY packages/engine/package.json packages/engine/
@@ -37,6 +38,8 @@ COPY --from=build /app/packages/server/dist packages/server/dist
 COPY --from=build /app/packages/server/drizzle packages/server/drizzle
 # Nomes sorteados para os robôs (lidos de ../../nomes-robos.txt a partir de packages/server).
 COPY nomes-robos.txt ./
+# Logotipo da imagem de prévia das gravações (lido de ../web/public a partir de packages/server).
+COPY packages/web/public/WARII-cromado.svg packages/web/public/
 
 ENV NODE_ENV=production
 ENV PORT=3000

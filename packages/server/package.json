@@ -9,7 +9,7 @@
     "start": "node dist/index.js",
     "cli": "tsx --env-file-if-exists=.env src/cli.ts",
     "typecheck": "tsc --noEmit && tsc --noEmit -p test",
-    "test": "tsx --env-file-if-exists=.env --test --test-concurrency=1 test/entradas.test.ts test/seguranca.test.ts test/contrato.test.ts test/logDetalhado.test.ts test/senha.test.ts test/tokens.test.ts test/tentativas.test.ts test/auth.test.ts test/lobby.test.ts test/admin.test.ts test/avatar.test.ts test/socket.test.ts",
+    "test": "tsx --env-file-if-exists=.env --test --test-concurrency=1 test/entradas.test.ts test/seguranca.test.ts test/contrato.test.ts test/logDetalhado.test.ts test/imagem.test.ts test/senha.test.ts test/tokens.test.ts test/tentativas.test.ts test/auth.test.ts test/lobby.test.ts test/admin.test.ts test/avatar.test.ts test/socket.test.ts",
     "db:generate": "drizzle-kit generate",
     "db:studio": "drizzle-kit studio"
   },
@@ -17,6 +17,7 @@
     "@fastify/cookie": "^11.1.5",
     "@fastify/helmet": "^13.2.0",
     "@fastify/rate-limit": "^11.3.0",
+    "@resvg/resvg-js": "^2.6.2",
     "@warii/engine": "workspace:*",
     "@warii/shared": "workspace:*",
     "drizzle-orm": "^0.45.4",

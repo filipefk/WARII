@@ -12,6 +12,7 @@ import {
   ErroDeGravacao,
   iniciarGravacao,
   listarGravacoes,
+  obterImagem,
   obterReproducao,
   pararGravacao,
 } from "./gravacoes.js";
@@ -21,6 +22,8 @@ const LIMITE_LEITURA = { max: 240, timeWindow: "1 minute" };
 const LIMITE_ESCRITA = { max: 60, timeWindow: "1 minute" };
 // A reprodução repete um trecho da partida (com cache): poucos pedidos por minuto por IP.
 const LIMITE_REPRODUCAO = { max: 20, timeWindow: "1 minute" };
+// A imagem de prévia é buscada pelos robôs das redes (WhatsApp, Telegram…) e pela lista do admin.
+const LIMITE_IMAGEM = { max: 60, timeWindow: "1 minute" };
 
 const ParametroPartida = z.object({ id: esquemaIdPartida });
 const ParametroGravacaoDaPartida = z.object({
@@ -115,6 +118,30 @@ export async function rotasDeGravacoes(app: FastifyInstance): Promise<void> {
 
 // Registrada com o prefixo /api/gravacoes. Sem login: quem tem o link assiste.
 export async function rotasPublicasDeGravacoes(app: FastifyInstance): Promise<void> {
+  // Imagem de prévia (urlDaImagemDaGravacao). Exibida por outros sites ao colar o link: não leva o
+  // Cross-Origin-Resource-Policy same-origin do helmet.
+  app.get(
+    "/:id/imagem.png",
+    { config: { rateLimit: LIMITE_IMAGEM } },
+    async (requisicao, resposta) => {
+      const params = ParametroGravacao.safeParse(requisicao.params);
+      if (!params.success) return gravacaoInexistente(resposta);
+      try {
+        const png = await obterImagem(params.data.id);
+        return resposta
+          .header("content-type", "image/png")
+          .header("cache-control", "public, max-age=86400")
+          .header("cross-origin-resource-policy", "cross-origin")
+          .send(png);
+      } catch (erro) {
+        if (erro instanceof ErroDeGravacao) {
+          return responderErro(resposta, erro.status, erro.codigo, erro.message);
+        }
+        throw erro;
+      }
+    },
+  );
+
   app.get("/:id", { config: { rateLimit: LIMITE_REPRODUCAO } }, async (requisicao, resposta) => {
     const params = ParametroGravacao.safeParse(requisicao.params);
     if (!params.success) return gravacaoInexistente(resposta);

@@ -2,8 +2,10 @@
 // (acoes_partida) — seq_inicio é o estado de onde a reprodução parte, seq_fim a última ação —; a
 // reprodução (reproducao.ts) repete o log nesse intervalo na visão de quem gravou. Sem tempos de
 // espera nem câmera: o log não os tem. Operações com a linha da partida travada, como no lobby.
+import { visaoDoJogador } from "@warii/engine";
 import {
   CAMINHO_GRAVACAO,
+  carregarGeografia,
   type GravacaoAdminDto,
   type GravacaoDto,
   type StatusPartida,
@@ -20,6 +22,8 @@ import {
   snapshots,
   usuarios,
 } from "../db/schema.js";
+import { repetirLog } from "../tempoReal/partidasAtivas.js";
+import { montarSvgDaGravacao, renderizarPng } from "./imagem.js";
 import { montarReproducao, type Reproducao } from "./reproducao.js";
 
 export class ErroDeGravacao extends Error {
@@ -191,7 +195,7 @@ export async function apagarGravacao(
       .returning({ id: gravacoes.id });
     if (apagadas.length === 0) throw gravacaoInexistente();
   });
-  cache.delete(gravacaoId);
+  esquecer(gravacaoId);
 }
 
 // Todas as gravações (administrador), das mais recentes para as mais antigas.
@@ -223,21 +227,45 @@ export async function apagarGravacaoPeloAdmin(gravacaoId: string): Promise<void>
     .where(eq(gravacoes.id, gravacaoId))
     .returning({ id: gravacoes.id });
   if (apagadas.length === 0) throw gravacaoInexistente();
-  cache.delete(gravacaoId);
+  esquecer(gravacaoId);
 }
 
 // Reproduções já montadas (o resultado não muda: o log é só de inclusão). Poucas, as mais recentes.
 const MAXIMO_NO_CACHE = 8;
 const cache = new Map<string, Reproducao>();
+// Imagens de prévia (PNG), pelo mesmo motivo; menores, cabem mais.
+const MAXIMO_IMAGENS_NO_CACHE = 16;
+const cacheDeImagens = new Map<string, Buffer>();
 
-// Reprodução pública (sem login). Gravação em andamento ou inexistente: 404.
-export async function obterReproducao(gravacaoId: string): Promise<Reproducao> {
-  const guardada = cache.get(gravacaoId);
-  if (guardada) {
-    cache.delete(gravacaoId);
-    cache.set(gravacaoId, guardada);
-    return guardada;
+function lembrar<T>(mapa: Map<string, T>, chave: string, valor: T, maximo: number): void {
+  mapa.set(chave, valor);
+  while (mapa.size > maximo) {
+    const maisAntiga = mapa.keys().next().value;
+    if (maisAntiga === undefined) break;
+    mapa.delete(maisAntiga);
   }
+}
+
+function lembrada<T>(mapa: Map<string, T>, chave: string): T | undefined {
+  const valor = mapa.get(chave);
+  if (valor !== undefined) {
+    mapa.delete(chave);
+    mapa.set(chave, valor);
+  }
+  return valor;
+}
+
+function esquecer(gravacaoId: string): void {
+  cache.delete(gravacaoId);
+  cacheDeImagens.delete(gravacaoId);
+}
+
+// Uma gravação encerrada com o log necessário para repeti-la: o snapshot mais recente com
+// seq ≤ `snapshotAte` e as ações depois dele até o fim da gravação. Ativa ou inexistente: 404.
+async function carregarGravacaoEncerrada(
+  gravacaoId: string,
+  snapshotAte: (g: { seqInicio: number; seqFim: number }) => number,
+) {
   const [linha] = await db
     .select({ gravacao: gravacoes, partidaNome: partidas.nome, gravadorNome: usuarios.nome })
     .from(gravacoes)
@@ -251,7 +279,12 @@ export async function obterReproducao(gravacaoId: string): Promise<Reproducao> {
   const [snapshot] = await db
     .select({ seq: snapshots.seq, estado: snapshots.estado })
     .from(snapshots)
-    .where(and(eq(snapshots.partidaId, gravacao.partidaId), lte(snapshots.seq, gravacao.seqInicio)))
+    .where(
+      and(
+        eq(snapshots.partidaId, gravacao.partidaId),
+        lte(snapshots.seq, snapshotAte({ seqInicio: gravacao.seqInicio, seqFim })),
+      ),
+    )
     .orderBy(desc(snapshots.seq))
     .limit(1);
   const desde = snapshot?.seq ?? -1;
@@ -272,6 +305,22 @@ export async function obterReproducao(gravacaoId: string): Promise<Reproducao> {
       ),
     )
     .orderBy(asc(acoesPartida.seq));
+  return {
+    gravacao,
+    seqFim,
+    partidaNome: linha.partidaNome,
+    gravadorNome: linha.gravadorNome,
+    snapshot: snapshot ? { seq: snapshot.seq, estado: snapshot.estado } : null,
+    linhas,
+  };
+}
+
+// Reprodução pública (sem login). Gravação em andamento ou inexistente: 404.
+export async function obterReproducao(gravacaoId: string): Promise<Reproducao> {
+  const guardada = lembrada(cache, gravacaoId);
+  if (guardada) return guardada;
+  const { gravacao, seqFim, partidaNome, gravadorNome, snapshot, linhas } =
+    await carregarGravacaoEncerrada(gravacaoId, (g) => g.seqInicio);
   const lista = await db
     .select({ id: participantes.usuarioId, nome: nomeNaPartida, robo: usuarios.robo })
     .from(participantes)
@@ -281,25 +330,42 @@ export async function obterReproducao(gravacaoId: string): Promise<Reproducao> {
 
   const reproducao = montarReproducao({
     id: gravacao.id,
-    partidaNome: linha.partidaNome,
-    gravador: { id: gravacao.usuarioId, nome: linha.gravadorNome },
+    partidaNome,
+    gravador: { id: gravacao.usuarioId, nome: gravadorNome },
     participantes: lista,
     seqInicio: gravacao.seqInicio,
     seqFim,
-    snapshot: snapshot ? { seq: snapshot.seq, estado: snapshot.estado } : null,
+    snapshot,
     linhas,
     criadaEm: gravacao.criadaEm,
   });
-  cache.set(gravacaoId, reproducao);
-  while (cache.size > MAXIMO_NO_CACHE) {
-    const maisAntiga = cache.keys().next().value;
-    if (maisAntiga === undefined) break;
-    cache.delete(maisAntiga);
-  }
+  lembrar(cache, gravacaoId, reproducao, MAXIMO_NO_CACHE);
   return reproducao;
+}
+
+// Imagem de prévia (PNG, pública): o tabuleiro no fim da gravação, na visão de quem gravou (o
+// tabuleiro é público; só a visão sai do servidor). Em andamento ou inexistente: 404.
+export async function obterImagem(gravacaoId: string): Promise<Buffer> {
+  const guardada = lembrada(cacheDeImagens, gravacaoId);
+  if (guardada) return guardada;
+  const { gravacao, seqFim, partidaNome, snapshot, linhas } = await carregarGravacaoEncerrada(
+    gravacaoId,
+    (g) => g.seqFim,
+  );
+  const estado = repetirLog(snapshot?.estado ?? null, snapshot?.seq ?? -1, linhas, seqFim);
+  const svg = montarSvgDaGravacao({
+    visao: visaoDoJogador(estado, gravacao.usuarioId),
+    partidaNome,
+    jogadas: seqFim - gravacao.seqInicio,
+    geografia: await carregarGeografia(),
+  });
+  const png = renderizarPng(svg);
+  lembrar(cacheDeImagens, gravacaoId, png, MAXIMO_IMAGENS_NO_CACHE);
+  return png;
 }
 
 // Esquece as reproduções guardadas de uma partida apagada.
 export function esquecerReproducoes(): void {
   cache.clear();
+  cacheDeImagens.clear();
 }

@@ -16,12 +16,13 @@ import {
   rngComSemente,
   visaoDoJogador,
 } from "@warii/engine";
-import type {
-  Confirmacao,
-  Escolha,
-  GravacaoAdminDto,
-  GravacaoDto,
-  ReproducaoDto,
+import {
+  type Confirmacao,
+  type Escolha,
+  type GravacaoAdminDto,
+  type GravacaoDto,
+  type ReproducaoDto,
+  urlDaImagemDaGravacao,
 } from "@warii/shared";
 import { gunzipSync } from "node:zlib";
 import { asc, eq } from "drizzle-orm";
@@ -626,6 +627,8 @@ describe("servidor de partida (Socket.IO)", { skip: motivoSemBanco, concurrency:
   });
   const reproduzir = (gravacaoId: string, cabecalhos: Record<string, string> = {}) =>
     requisitar(app, { url: `/api/gravacoes/${gravacaoId}`, ip: ipNovo(), cabecalhos });
+  const imagem = (gravacaoId: string) =>
+    requisitar(app, { url: urlDaImagemDaGravacao(gravacaoId), ip: ipNovo() });
 
   test("gravações: o anfitrião grava e para; sem login, a reprodução repete o que o anfitrião viu", async () => {
     const { contas, partidaId, jogadores } = await partidaEmJogo(3);
@@ -653,6 +656,7 @@ describe("servidor de partida (Socket.IO)", { skip: motivoSemBanco, concurrency:
     assert.equal(repetida.json<{ codigo: string }>().codigo, "GRAVACAO_ATIVA");
     // Em andamento, o link ainda não mostra nada.
     assert.equal((await reproduzir(gravacao.id)).statusCode, 404);
+    assert.equal((await imagem(gravacao.id)).statusCode, 404);
 
     await jogar(partidaId, jogadores, rngComSemente(12), 40);
     const seqFinal = await seqNoBanco(partidaId);
@@ -682,6 +686,18 @@ describe("servidor de partida (Socket.IO)", { skip: motivoSemBanco, concurrency:
     assert.equal(comprimida.headers["content-encoding"], "gzip");
     assert.deepEqual(JSON.parse(gunzipSync(comprimida.rawPayload).toString("utf8")), reproducao);
 
+    // Imagem de prévia do link: PNG público, que outros sites (WhatsApp…) podem exibir.
+    const previa = await imagem(gravacao.id);
+    assert.equal(previa.statusCode, 200, previa.body);
+    assert.equal(previa.headers["content-type"], "image/png");
+    assert.equal(previa.headers["cross-origin-resource-policy"], "cross-origin");
+    assert.deepEqual(
+      [...previa.rawPayload.subarray(0, 8)],
+      [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a],
+    );
+    assert.equal(previa.rawPayload.readUInt32BE(16), 1200);
+    assert.equal(previa.rawPayload.readUInt32BE(20), 630);
+
     const lista = await pedir(app, anfitriao, "GET", `/${partidaId}/gravacoes`);
     assert.deepEqual(
       lista.json<GravacaoDto[]>().map((g) => g.id),
@@ -690,6 +706,7 @@ describe("servidor de partida (Socket.IO)", { skip: motivoSemBanco, concurrency:
     const apagada = await pedir(app, anfitriao, "DELETE", `/${partidaId}/gravacoes/${gravacao.id}`);
     assert.equal(apagada.statusCode, 204);
     assert.equal((await reproduzir(gravacao.id)).statusCode, 404);
+    assert.equal((await imagem(gravacao.id)).statusCode, 404);
   });
 
   test("gravações: começa gravando o sorteio, fecha ao encerrar e o admin lista e apaga", async () => {

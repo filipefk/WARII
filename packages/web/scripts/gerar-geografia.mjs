@@ -1,5 +1,6 @@
-// Gera src/mapa/geografia.json, a geometria do tabuleiro já projetada (caminhos SVG prontos), para o
-// front só desenhar `<path d>`, sem baixar o world-atlas nem usar o topojson em tempo de execução.
+// Gera packages/shared/src/geografia.json, a geometria do tabuleiro já projetada (caminhos SVG
+// prontos), para o front só desenhar `<path d>`, sem baixar o world-atlas nem usar o topojson em
+// tempo de execução; o servidor a usa para desenhar a imagem de prévia das gravações.
 // Porta a montagem do mapa de Tabuleiro.html (init() e terrBox()) com a mesma projeção (Miller
 // centrada em 11°E, 1640×900). Ids, nomes, continentes, CEs e fronteiras vêm do engine; daqui só
 // sai a geografia. Rodar só quando mudar o desenho: `node scripts/gerar-geografia.mjs` em
@@ -1107,7 +1108,7 @@ saida.trechos = trechos;
 // ---------------------------------------------------------------------------------------------
 
 const json = JSON.stringify(saida);
-const destino = fileURLToPath(new URL("../src/mapa/geografia.json", import.meta.url));
+const destino = fileURLToPath(new URL("../../shared/src/geografia.json", import.meta.url));
 mkdirSync(dirname(destino), { recursive: true });
 writeFileSync(destino, json + "\n");
 for (const aviso of avisos) console.warn(`aviso: ${aviso}`);

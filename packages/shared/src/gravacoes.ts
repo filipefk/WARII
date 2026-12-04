@@ -11,6 +11,11 @@ export const esquemaIdGravacao = z.uuid({ error: "gravação inexistente" });
 // Caminho do link público no front (seguido do id).
 export const CAMINHO_GRAVACAO = "/tabuleiro/";
 
+// Imagem de prévia da gravação (PNG 1200×630, pública): o tabuleiro no fim do trecho. É a
+// og:image do link /tabuleiro/:id (trocada pelo nginx, packages/web/nginx.conf) e a miniatura
+// da aba Gravações do administrador. Só existe depois que a gravação termina.
+export const urlDaImagemDaGravacao = (id: string): string => `/api/gravacoes/${id}/imagem.png`;
+
 export interface GravacaoDto {
   id: string;
   url: string;
