@@ -1,4 +1,5 @@
-// Moldura das telas de administração: título e abas (Usuários, Partidas, Log), mais peças comuns.
+// Moldura das telas de administração: título e abas (Usuários, Partidas, Gravações), mais peças
+// comuns.
 import { NavLink, Outlet } from "react-router";
 import { TituloDaTela } from "../../componentes/basicos";
 
@@ -10,7 +11,7 @@ export function Admin() {
       <div className="flex flex-wrap items-end justify-between gap-espaco-5">
         <TituloDaTela
           titulo="Administração"
-          apoio="Contas dos jogadores, todas as partidas e o log de cada jogador."
+          apoio="Contas e log dos jogadores, todas as partidas e as gravações."
         />
         <nav className="flex gap-espaco-2" aria-label="Administração">
           <NavLink to="/admin/usuarios" className={classeAba}>
@@ -19,8 +20,8 @@ export function Admin() {
           <NavLink to="/admin/partidas" className={classeAba}>
             Partidas
           </NavLink>
-          <NavLink to="/admin/log" className={classeAba}>
-            Log
+          <NavLink to="/admin/gravacoes" className={classeAba}>
+            Gravações
           </NavLink>
         </nav>
       </div>

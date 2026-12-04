@@ -266,6 +266,7 @@ function Comandos({ lobby, usuarioId }: Omit<Props, "presenca">) {
   const souAnfitriao = lobby.anfitriao.id === usuarioId;
   const pendencias = pendenciasParaIniciar(lobby);
   const [confirmando, setConfirmando] = useState<"cancelar" | "sair" | null>(null);
+  const [gravar, setGravar] = useState(false);
 
   const voltar = (aviso: string) => {
     const estado: EstadoAviso = { aviso };
@@ -273,7 +274,7 @@ function Comandos({ lobby, usuarioId }: Omit<Props, "presenca">) {
   };
 
   const iniciar = () =>
-    executar("iniciar", async () => gravarLobby(await apiPartidas.iniciar(lobby.id)));
+    executar("iniciar", async () => gravarLobby(await apiPartidas.iniciar(lobby.id, gravar)));
   const cancelar = () =>
     executar("cancelar", async () => {
       await apiPartidas.cancelar(lobby.id);
@@ -305,6 +306,22 @@ function Comandos({ lobby, usuarioId }: Omit<Props, "presenca">) {
               Cancelar partida
             </Botao>
           </div>
+          <label className="flex items-start gap-espaco-5">
+            <input
+              type="checkbox"
+              className="mt-espaco-1 h-4 w-4"
+              checked={gravar}
+              disabled={ocupado !== null}
+              onChange={(e) => setGravar(e.target.checked)}
+            />
+            <span>
+              Iniciar gravando
+              <span className="dica block">
+                Grava a partida desde o sorteio de quem distribui as cartas. Ao parar a gravação,
+                você recebe um link para qualquer pessoa assistir.
+              </span>
+            </span>
+          </label>
           {pendencias.length > 0 && (
             <ul className="dica list-inside list-disc">
               {pendencias.map((p) => (

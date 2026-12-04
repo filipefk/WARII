@@ -8,7 +8,6 @@ import {
   type UsuarioAdminDto,
 } from "@warii/shared";
 import { type FormEvent, useCallback, useEffect, useState } from "react";
-import { Link } from "react-router";
 import { apiAdmin } from "../../api/admin";
 import { mensagemDoErro } from "../../api/cliente";
 import { Avatar } from "../../componentes/Avatar";
@@ -18,12 +17,14 @@ import { Modal } from "../../componentes/Modal";
 import { useSessao } from "../../stores/sessao";
 import { Confirmar } from "../../componentes/JanelaPopup";
 import { formatoData } from "./Admin";
+import { LogDoUsuario } from "./LogDoUsuario";
 
 type Janela =
   | { tipo: "editar"; usuario: UsuarioAdminDto }
   | { tipo: "senha"; usuario: UsuarioAdminDto }
   | { tipo: "avatar"; usuario: UsuarioAdminDto }
   | { tipo: "apagar"; usuario: UsuarioAdminDto }
+  | { tipo: "log"; usuario: UsuarioAdminDto }
   | { tipo: "link"; usuario: UsuarioAdminDto; link: LinkSenhaDto };
 
 function CaixaAdmin({
@@ -384,9 +385,7 @@ function LinhaUsuario({
         </Botao>
         <Botao onClick={() => abrir({ tipo: "senha", usuario })}>Definir senha</Botao>
         <Botao onClick={() => abrir({ tipo: "avatar", usuario })}>Avatar</Botao>
-        <Link to={`/admin/log?usuario=${encodeURIComponent(usuario.id)}`} className="botao">
-          Ver log
-        </Link>
+        <Botao onClick={() => abrir({ tipo: "log", usuario })}>Ver log</Botao>
         {!proprio && <Botao onClick={() => abrir({ tipo: "apagar", usuario })}>Apagar</Botao>}
       </div>
       {erro && (
@@ -457,6 +456,7 @@ export function AdminUsuarios() {
       {janela?.tipo === "avatar" && (
         <FotoDoUsuario usuario={janela.usuario} aoSalvar={trocar} onFechar={fechar} />
       )}
+      {janela?.tipo === "log" && <LogDoUsuario usuario={janela.usuario} onFechar={fechar} />}
       {janela?.tipo === "senha" && (
         <DefinirSenha usuario={janela.usuario} aoSalvar={trocar} onFechar={fechar} />
       )}

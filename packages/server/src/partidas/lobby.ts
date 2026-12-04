@@ -24,11 +24,19 @@ import {
 import { and, asc, count, desc, eq, inArray, ne, notInArray, type SQL } from "drizzle-orm";
 import { gerarToken } from "../auth/tokens.js";
 import { config } from "../config.js";
+import { inserirGravacao } from "../gravacoes/gravacoes.js";
 import { db, type Executor, type Transacao } from "../db/index.js";
-import { acoesPartida, partidas, participantes, snapshots, usuarios } from "../db/schema.js";
+import {
+  acoesPartida,
+  nomeNaPartida,
+  partidas,
+  participantes,
+  snapshots,
+  usuarios,
+} from "../db/schema.js";
 import { registrarPartidaCriada, registrarPartidaIniciada } from "../logUsuarios.js";
 import { type AcaoCriacao, montarPartida, TIPO_ACAO_CRIACAO } from "./inicio.js";
-import { ehRobo, garantirRobos } from "./robos.js";
+import { ehRobo, garantirRobos, sortearNomeDeRobo } from "./robos.js";
 import { rngCrypto } from "./rng.js";
 
 // Partidas aguardando jogadores que um mesmo anfitrião pode ter ao mesmo tempo.
@@ -148,7 +156,7 @@ async function montarLobby(
   const lista = await executor
     .select({
       usuarioId: participantes.usuarioId,
-      nome: usuarios.nome,
+      nome: nomeNaPartida,
       avatar: usuarios.avatarVersao,
       robo: usuarios.robo,
       cor: participantes.cor,
@@ -395,7 +403,12 @@ export async function adicionarRobo(
     }
     const ocupadas = new Set(travada.participantes.map((p) => p.cor));
     const cor = IDS_CORES.find((c) => !ocupadas.has(c)) ?? null;
-    await tx.insert(participantes).values({ partidaId, usuarioId: roboId, cor });
+    const emUso = new Set(travada.participantes.flatMap((p) => p.nomeRobo ?? []));
+    const nomeRobo = sortearNomeDeRobo(emUso);
+    if (nomeRobo === null) {
+      throw new ErroDeLobby(409, "SEM_ROBOS", "não há mais nomes de robôs disponíveis");
+    }
+    await tx.insert(participantes).values({ partidaId, usuarioId: roboId, cor, nomeRobo });
     await tocar(tx, partidaId);
     return { lobby: await montarLobby(tx, partidaId, anfitriaoId), roboId };
   });
@@ -566,6 +579,7 @@ export async function cancelarPartida(partidaId: string, usuarioId: string): Pro
 export async function iniciarPartida(
   partidaId: string,
   usuarioId: string,
+  gravar = false,
 ): Promise<PartidaLobbyDto> {
   return db.transaction(async (tx) => {
     const travada = await travarComoParticipante(tx, partidaId, usuarioId);
@@ -631,6 +645,8 @@ export async function iniciarPartida(
       jogadores.map((j) => j.id),
       tx,
     );
+    // Já gravando: a gravação parte da criação (seq 0) e pega o sorteio do distribuidor.
+    if (gravar) await inserirGravacao(tx, partidaId, usuarioId, 0);
     return montarLobby(tx, partidaId, usuarioId);
   });
 }

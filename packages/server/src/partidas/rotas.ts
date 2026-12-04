@@ -6,6 +6,7 @@ import {
   ConvidarEntrada,
   CriarPartidaEntrada,
   EntrarPartidaEntrada,
+  IniciarPartidaEntrada,
   EscolherCorEntrada,
   esquemaIdPartida,
 } from "@warii/shared";
@@ -305,13 +306,16 @@ export async function rotasDePartidas(app: FastifyInstance): Promise<void> {
   app.post("/:id/iniciar", escrita, async (requisicao, resposta) => {
     const params = ParametroPartida.safeParse(requisicao.params);
     if (!params.success) return partidaInexistente(resposta);
+    const entrada = IniciarPartidaEntrada.safeParse(requisicao.body ?? undefined);
+    if (!entrada.success) return responderEntradaInvalida(resposta, entrada.error);
     const usuarioId = sessaoDa(requisicao).usuario.id;
     return responder(resposta, async () => {
-      const lobby = await iniciarPartida(params.data.id, usuarioId);
+      const lobby = await iniciarPartida(params.data.id, usuarioId, entrada.data.gravar);
       auditar(requisicao.log, "partida_iniciada", {
         partidaId: lobby.id,
         usuarioId,
         jogadores: lobby.participantes.length,
+        gravando: entrada.data.gravar,
       });
       app.tempoReal.partidaIniciada(lobby.id);
       return lobby;

@@ -197,6 +197,8 @@ interface Props {
   animacoes: AnimacoesDoMapa;
   // Só para o atacante, com o resultado do ataque aéreo na tela.
   onFechar?: () => void;
+  // Reprodução de gravação: sobre o mapa e sem barrar os cliques no painel (os controles).
+  naReproducao?: boolean;
 }
 
 export function JanelaDeCombate({
@@ -209,6 +211,7 @@ export function JanelaDeCombate({
   envio,
   animacoes,
   onFechar,
+  naReproducao = false,
 }: Props) {
   const ctx = criarContexto(visao, mesa, geografia, envio);
   const deveAgir = etapaDoCombate(etapa);
@@ -226,6 +229,8 @@ export function JanelaDeCombate({
       titulo={titulo}
       largura="max-w-[960px]"
       fundo="bg-panel"
+      deixarClicarFora={naReproducao}
+      sobreOMapa={naReproducao}
       onEsc={!deveAgir && onFechar ? onFechar : () => {}}
     >
       <div className="grid gap-espaco-7 min-[760px]:grid-cols-[minmax(0,1fr)_290px]">

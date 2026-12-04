@@ -112,7 +112,8 @@ export function DadosDoSorteio({
   visao: VisaoPartida;
   mesa: Mesa;
   ocupado: boolean;
-  onJogar: () => void;
+  // Sem função (gravação), só se assiste: não há botão de jogar.
+  onJogar?: () => void;
 }) {
   const { rodadas, distribuidor } = sorteio;
   const ultima = rodadas.length - 1;
@@ -271,7 +272,7 @@ export function DadosDoSorteio({
         }
         return pecas;
       })}
-      {meuPendente && (
+      {meuPendente && onJogar && (
         <button
           type="button"
           data-sem-zoom=""

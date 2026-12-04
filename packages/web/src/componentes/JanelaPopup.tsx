@@ -28,6 +28,8 @@ function Janela({
   fundo = "bg-panel/80",
   fecharSozinha = false,
   chave,
+  deixarClicarFora = false,
+  sobreOMapa = false,
   children,
 }: {
   titulo: string;
@@ -41,6 +43,10 @@ function Janela({
   fecharSozinha?: boolean;
   // Identifica o aviso, para o prazo seguir correndo se a janela sumir e voltar.
   chave?: string;
+  // Os cliques fora da janela chegam ao que está atrás (reprodução de gravação: ninguém age).
+  deixarClicarFora?: boolean;
+  // No desktop, centrada sobre o mapa: não cobre o painel lateral de 340px da tela do jogo.
+  sobreOMapa?: boolean;
   children: ReactNode;
 }) {
   const { janela, estilo, alca } = useArrastavel<HTMLDivElement>();
@@ -93,14 +99,16 @@ function Janela({
 
   // No body: dentro de um cartão com filtro de fundo, o `fixed` ficaria preso ao cartão.
   return createPortal(
-    <div className="fixed inset-0 z-20 flex items-center justify-center p-espaco-7">
+    <div
+      className={`fixed inset-0 z-20 flex items-center justify-center p-espaco-7 ${deixarClicarFora ? "pointer-events-none" : ""} ${sobreOMapa ? "min-[861px]:right-[340px]" : ""}`}
+    >
       <div
         ref={janela}
         role="dialog"
-        aria-modal="true"
+        aria-modal={!deixarClicarFora}
         aria-label={titulo}
         // Black Ops One só tem um peso: sem negrito sintético, os pesos maiores desenham como o 400.
-        className={`w-full ${largura} max-h-full overflow-y-auto rounded-raio-xl border border-accent ${fundo} font-popup [font-synthesis-weight:none]`}
+        className={`pointer-events-auto w-full ${largura} max-h-full overflow-y-auto rounded-raio-xl border border-accent ${fundo} font-popup [font-synthesis-weight:none]`}
         style={estilo}
         onMouseEnter={() => setMouseSobre(true)}
         onMouseLeave={() => setMouseSobre(false)}

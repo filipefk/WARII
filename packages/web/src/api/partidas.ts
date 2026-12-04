@@ -45,5 +45,7 @@ export const apiPartidas = {
   online: (id: string) => requisitar<UsuarioResumoDto[]>("GET", caminho(id, "/online")),
   convidar: (id: string, usuarioId: string) =>
     requisitar<void>("POST", caminho(id, "/convidar"), { usuarioId }),
-  iniciar: (id: string) => requisitar<PartidaLobbyDto>("POST", caminho(id, "/iniciar")),
+  // Com `gravar`, a partida já começa gravando (o sorteio do distribuidor entra na gravação).
+  iniciar: (id: string, gravar = false) =>
+    requisitar<PartidaLobbyDto>("POST", caminho(id, "/iniciar"), { gravar }),
 };

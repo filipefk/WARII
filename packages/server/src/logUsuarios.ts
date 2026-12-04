@@ -2,9 +2,9 @@
 // (cada sessão criada), partidas criadas e partidas jogadas (ao iniciar, com os adversários).
 // As linhas são gravadas na mesma transação da operação que as gera.
 import type { LogUsuarioDto } from "@warii/shared";
-import { desc, eq, inArray } from "drizzle-orm";
+import { and, desc, eq, inArray } from "drizzle-orm";
 import { db, type Executor } from "./db/index.js";
-import { logUsuarios, usuarios } from "./db/schema.js";
+import { logUsuarios, nomeNaPartida, participantes, usuarios } from "./db/schema.js";
 
 // Linhas devolvidas ao administrador por usuário (as mais recentes).
 export const LIMITE_LOG_USUARIO = 300;
@@ -38,9 +38,10 @@ export async function registrarPartidaIniciada(
 ): Promise<void> {
   if (jogadoresIds.length === 0) return;
   const encontrados = await executor
-    .select({ id: usuarios.id, nome: usuarios.nome, robo: usuarios.robo })
-    .from(usuarios)
-    .where(inArray(usuarios.id, jogadoresIds));
+    .select({ id: usuarios.id, nome: nomeNaPartida, robo: usuarios.robo })
+    .from(participantes)
+    .innerJoin(usuarios, eq(usuarios.id, participantes.usuarioId))
+    .where(and(eq(participantes.partidaId, partida.id), inArray(usuarios.id, jogadoresIds)));
   // Na ordem recebida (a da mesa).
   const porId = new Map(encontrados.map((j) => [j.id, j]));
   const jogadores = jogadoresIds.flatMap((id) => porId.get(id) ?? []);

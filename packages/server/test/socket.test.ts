@@ -16,7 +16,14 @@ import {
   rngComSemente,
   visaoDoJogador,
 } from "@warii/engine";
-import type { Confirmacao, Escolha } from "@warii/shared";
+import type {
+  Confirmacao,
+  Escolha,
+  GravacaoAdminDto,
+  GravacaoDto,
+  ReproducaoDto,
+} from "@warii/shared";
+import { gunzipSync } from "node:zlib";
 import { asc, eq } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 
@@ -140,6 +147,11 @@ async function jogar(
     feitas++;
   }
   return feitas;
+}
+
+// Espera a escuta receber os eventos de todas as ações até `seq`.
+async function receberAte(escuta: Escuta, partidaId: string, seq: number): Promise<void> {
+  await escuta.esperarEventos(partidaId, seq);
 }
 
 describe("servidor de partida (Socket.IO)", { skip: motivoSemBanco, concurrency: false }, () => {
@@ -611,5 +623,128 @@ describe("servidor de partida (Socket.IO)", { skip: motivoSemBanco, concurrency:
     const desconexao = esperarDesconexao(dois.cliente);
     dois.cliente.emit("entrarNaPartida", crypto.randomUUID(), () => undefined);
     await desconexao;
+  });
+  const reproduzir = (gravacaoId: string, cabecalhos: Record<string, string> = {}) =>
+    requisitar(app, { url: `/api/gravacoes/${gravacaoId}`, ip: ipNovo(), cabecalhos });
+
+  test("gravações: o anfitrião grava e para; sem login, a reprodução repete o que o anfitrião viu", async () => {
+    const { contas, partidaId, jogadores } = await partidaEmJogo(3);
+    const anfitriao = obter(contas[0], "anfitrião");
+    const convidado = obter(contas[1], "convidado");
+    const escuta = obter(jogadores[0], "jogador do anfitrião").escuta;
+
+    const recusa = await pedir(app, convidado, "POST", `/${partidaId}/gravacoes`);
+    assert.equal(recusa.statusCode, 403);
+    assert.equal(recusa.json<{ codigo: string }>().codigo, "SOMENTE_ANFITRIAO");
+
+    const vazia = await pedir(app, anfitriao, "POST", `/${partidaId}/gravacoes`);
+    assert.equal(vazia.statusCode, 201, vazia.body);
+    const semJogada = await pedir(app, anfitriao, "POST", `/${partidaId}/gravacoes/parar`);
+    assert.equal(semJogada.json<{ codigo: string }>().codigo, "GRAVACAO_VAZIA");
+
+    await passarSorteio(partidaId, jogadores);
+    await jogar(partidaId, jogadores, rngComSemente(11), 5);
+    const criada = await pedir(app, anfitriao, "POST", `/${partidaId}/gravacoes`);
+    assert.equal(criada.statusCode, 201, criada.body);
+    const gravacao = criada.json<GravacaoDto>();
+    assert.equal(gravacao.seqFim, null);
+    assert.ok(gravacao.url.endsWith(`/tabuleiro/${gravacao.id}`));
+    const repetida = await pedir(app, anfitriao, "POST", `/${partidaId}/gravacoes`);
+    assert.equal(repetida.json<{ codigo: string }>().codigo, "GRAVACAO_ATIVA");
+    // Em andamento, o link ainda não mostra nada.
+    assert.equal((await reproduzir(gravacao.id)).statusCode, 404);
+
+    await jogar(partidaId, jogadores, rngComSemente(12), 40);
+    const seqFinal = await seqNoBanco(partidaId);
+    await receberAte(escuta, partidaId, seqFinal);
+    const parada = await pedir(app, anfitriao, "POST", `/${partidaId}/gravacoes/parar`);
+    assert.equal(parada.statusCode, 200, parada.body);
+    assert.equal(parada.json<GravacaoDto>().seqFim, seqFinal);
+    assert.equal(parada.json<GravacaoDto>().jogadas, seqFinal - gravacao.seqInicio);
+
+    const resposta = await reproduzir(gravacao.id);
+    assert.equal(resposta.statusCode, 200, resposta.body);
+    const reproducao = resposta.json<ReproducaoDto>();
+    assert.equal(reproducao.gravador.id, anfitriao.id);
+    assert.equal(reproducao.inicial.seq, gravacao.seqInicio);
+    assert.equal(reproducao.quadros.length, seqFinal - gravacao.seqInicio);
+    for (const quadro of reproducao.quadros) {
+      const recebida = escuta.mensagens.find(
+        (m) => m.nome === "eventos" && m.partidaId === partidaId && m.seq === quadro.seq,
+      );
+      assert.ok(recebida?.nome === "eventos", `o anfitrião não recebeu o seq ${quadro.seq}`);
+      assert.deepEqual(quadro.eventos, recebida.eventos);
+      assert.deepEqual(quadro.visao, recebida.visao);
+    }
+
+    // Comprimida quando o navegador aceita gzip, com o mesmo conteúdo.
+    const comprimida = await reproduzir(gravacao.id, { "accept-encoding": "gzip, deflate" });
+    assert.equal(comprimida.headers["content-encoding"], "gzip");
+    assert.deepEqual(JSON.parse(gunzipSync(comprimida.rawPayload).toString("utf8")), reproducao);
+
+    const lista = await pedir(app, anfitriao, "GET", `/${partidaId}/gravacoes`);
+    assert.deepEqual(
+      lista.json<GravacaoDto[]>().map((g) => g.id),
+      [gravacao.id],
+    );
+    const apagada = await pedir(app, anfitriao, "DELETE", `/${partidaId}/gravacoes/${gravacao.id}`);
+    assert.equal(apagada.statusCode, 204);
+    assert.equal((await reproduzir(gravacao.id)).statusCode, 404);
+  });
+
+  test("gravações: começa gravando o sorteio, fecha ao encerrar e o admin lista e apaga", async () => {
+    const contas = await criarContasAtivas(app, 3);
+    const anfitriao = obter(contas[0], "anfitrião");
+    const partidaId = await montarLobby(app, contas);
+    const r = await pedir(app, anfitriao, "POST", `/${partidaId}/iniciar`, { gravar: true });
+    assert.equal(r.statusCode, 200, r.body);
+    const jogadores: Jogador[] = [];
+    for (const conta of contas) jogadores.push(await conectarJogador(conta, partidaId));
+    const [ativa] = (await pedir(app, anfitriao, "GET", `/${partidaId}/gravacoes`)).json<
+      GravacaoDto[]
+    >();
+    assert.equal(ativa?.seqInicio, 0);
+    assert.equal(ativa?.seqFim, null);
+
+    await passarSorteio(partidaId, jogadores);
+    const seqFinal = await seqNoBanco(partidaId);
+    // Encerrada pelo administrador: a gravação fecha no último seq.
+    await pool.query("UPDATE usuarios SET admin = true WHERE id = $1", [anfitriao.id]);
+    const encerrar = await requisitar(app, {
+      metodo: "POST",
+      url: `/api/admin/partidas/${partidaId}/encerrar`,
+      sessao: anfitriao.sessao,
+      ip: ipNovo(),
+    });
+    assert.equal(encerrar.statusCode, 204, encerrar.body);
+    const [fechada] = (await pedir(app, anfitriao, "GET", `/${partidaId}/gravacoes`)).json<
+      GravacaoDto[]
+    >();
+    assert.equal(fechada?.seqFim, seqFinal);
+
+    const reproducao = (await reproduzir(obter(fechada, "gravação").id)).json<ReproducaoDto>();
+    assert.equal(reproducao.inicial.visao.fase, "PREP_DISTRIBUIDOR");
+    assert.ok(
+      reproducao.quadros.some((q) => q.eventos.some((e) => e.tipo === "distribuidorSorteado")),
+    );
+
+    // Administrador: vê todas as gravações e apaga; o link deixa de valer.
+    const adminPede = (metodo: "GET" | "DELETE", caminho: string) =>
+      requisitar(app, { metodo, url: caminho, sessao: anfitriao.sessao, ip: ipNovo() });
+    const todas = (await adminPede("GET", "/api/admin/gravacoes")).json<GravacaoAdminDto[]>();
+    assert.deepEqual(
+      todas.map((g) => [g.id, g.partida.id, g.gravador.id]),
+      [[fechada?.id, partidaId, anfitriao.id]],
+    );
+    const semAdmin = await requisitar(app, {
+      url: "/api/admin/gravacoes",
+      sessao: obter(contas[1], "convidado").sessao,
+      ip: ipNovo(),
+    });
+    assert.equal(semAdmin.statusCode, 403);
+    const id = obter(fechada, "gravação").id;
+    assert.equal((await adminPede("DELETE", `/api/admin/gravacoes/${id}`)).statusCode, 204);
+    assert.equal((await reproduzir(id)).statusCode, 404);
+    assert.equal((await adminPede("DELETE", `/api/admin/gravacoes/${id}`)).statusCode, 404);
   });
 });

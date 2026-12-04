@@ -5,6 +5,7 @@ import type { PartidaLobbyDto } from "@warii/shared";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Aviso, Botao, BotaoIcone, Carregando } from "../componentes/basicos";
 import { Modal } from "../componentes/Modal";
+import { Gravacoes } from "../componentes/jogo/Gravacoes";
 import { InfoTerritorio } from "../componentes/jogo/InfoTerritorio";
 import {
   Bloco,
@@ -51,6 +52,7 @@ import {
 import { montarMesa } from "../jogo/mesa";
 import { useGeografia } from "../mapa/useGeografia";
 import { chaveDaFase, useJogo } from "../stores/jogo";
+import { useSessao } from "../stores/sessao";
 import { type JogoRecebido, usePartidas } from "../stores/partidas";
 
 const VAGO = { dono: null, exercitos: 0 } as const;
@@ -82,6 +84,7 @@ export function TelaDoJogo({ partidaId, lobby, presenca, jogo }: Props) {
   const [janela, setJanela] = useState<"galeria" | "guia" | "cartas" | null>(null);
   const combateFechadoNoSeq = useJogo((s) => s.combateFechadoNoSeq);
   const fecharCombate = useJogo((s) => s.fecharCombate);
+  const souAnfitriao = useSessao((s) => s.usuario?.id === lobby.anfitriao.id);
 
   const visao = jogo?.visao;
   const seq = jogo?.seq;
@@ -351,6 +354,14 @@ export function TelaDoJogo({ partidaId, lobby, presenca, jogo }: Props) {
             </BotaoIcone>
           )}
         </div>
+
+        {souAnfitriao && (
+          <Gravacoes
+            partidaId={partidaId}
+            emAndamento={lobby.status === "em_andamento" && !fim}
+            seq={jogo.seq}
+          />
+        )}
 
         <LogDaPartida eventos={jogo.eventos} mesa={mesa} partidaId={partidaId} />
       </aside>

@@ -30,14 +30,17 @@ function IndicadorConexao() {
 // A navegação é uma linha de abas: a da tela atual fica ativa.
 const classeAba = ({ isActive }: { isActive: boolean }) => `botao ${isActive ? "ativo" : ""}`;
 
-// A partida em jogo (ou encerrada) e o tabuleiro de ambientação ocupam a largura toda; as demais
+// A partida em jogo (ou encerrada), o tabuleiro de ambientação e as gravações ocupam a largura toda; as demais
 // telas ficam centralizadas.
 function useTelaLarga(): boolean {
   const tabuleiro = useMatch("/tabuleiro");
+  const gravacao = useMatch("/tabuleiro/:id");
   const rota = useMatch("/partidas/:id");
   const id = rota?.params.id;
   const status = usePartidas((s) => (id ? s.porId[id]?.lobby?.status : undefined));
-  return tabuleiro !== null || status === "em_andamento" || status === "encerrada";
+  return (
+    tabuleiro !== null || gravacao !== null || status === "em_andamento" || status === "encerrada"
+  );
 }
 
 export function Layout() {

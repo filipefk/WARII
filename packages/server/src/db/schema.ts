@@ -17,6 +17,7 @@ import {
   text,
   timestamp,
   unique,
+  uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
 
@@ -170,6 +171,9 @@ export const participantes = pgTable(
     cor: text("cor").$type<CorId>(),
     // Posição na mesa, sorteada ao iniciar (0 = primeiro da ordem).
     assento: integer("assento"),
+    // Robô: nome sorteado ao entrar na sala de espera (partidas/robos.ts), que vale nesta partida
+    // no lugar do nome da conta. Nulo para humanos (e robôs das partidas antigas).
+    nomeRobo: text("nome_robo"),
     entrouEm: instante("entrou_em").notNull().defaultNow(),
   },
   (tabela) => [
@@ -183,6 +187,10 @@ export const participantes = pgTable(
     ),
   ],
 );
+
+// Nome do jogador numa partida: o sorteado, para robô (participantes.nome_robo); senão, o da conta.
+// Para selects com `participantes` junto de `usuarios`.
+export const nomeNaPartida = sql<string>`coalesce(${participantes.nomeRobo}, ${usuarios.nome})`;
 
 // Log da partida, só de inclusão (um trigger recusa UPDATE e DELETE; migration 0003).
 // seq 0 é a criação da partida; os sorteios gravados permitem repetir cada ação (replay).
@@ -247,5 +255,35 @@ export const logUsuarios = pgTable(
       "log_usuarios_tipo_check",
       sql`${tabela.tipo} in ('login', 'partida_criada', 'partida_iniciada')`,
     ),
+  ],
+);
+
+// Gravações de um trecho da partida (gravacoes/): só o intervalo do log, de seq_inicio (exclusive,
+// o estado de onde a reprodução parte) a seq_fim. A reprodução repete o log nesse intervalo e mostra
+// a visão de quem gravou. O id é o segredo do link público (/tabuleiro/:id).
+export const gravacoes = pgTable(
+  "gravacoes",
+  {
+    id: uuid("id")
+      .primaryKey()
+      .default(sql`gen_random_uuid()`),
+    partidaId: uuid("partida_id")
+      .notNull()
+      .references(() => partidas.id, { onDelete: "cascade" }),
+    usuarioId: uuid("usuario_id")
+      .notNull()
+      .references(() => usuarios.id, { onDelete: "cascade" }),
+    seqInicio: integer("seq_inicio").notNull(),
+    // Nulo enquanto grava.
+    seqFim: integer("seq_fim"),
+    criadaEm: instante("criada_em").notNull().defaultNow(),
+    encerradaEm: instante("encerrada_em"),
+  },
+  (tabela) => [
+    index("gravacoes_partida_id_idx").on(tabela.partidaId),
+    // Uma gravação ativa por partida.
+    uniqueIndex("gravacoes_ativa_unq")
+      .on(tabela.partidaId)
+      .where(sql`${tabela.seqFim} is null`),
   ],
 );

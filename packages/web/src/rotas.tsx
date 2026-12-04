@@ -4,7 +4,8 @@ import { ExigirAdmin } from "./componentes/ExigirAdmin";
 import { ExigirLogin } from "./componentes/ExigirLogin";
 import { Layout } from "./componentes/Layout";
 import { Admin } from "./paginas/admin/Admin";
-import { AdminLog } from "./paginas/admin/AdminLog";
+import { AssistirGravacao } from "./paginas/AssistirGravacao";
+import { AdminGravacoes } from "./paginas/admin/AdminGravacoes";
 import { AdminPartidas } from "./paginas/admin/AdminPartidas";
 import { AdminUsuarios } from "./paginas/admin/AdminUsuarios";
 import { Conta } from "./paginas/Conta";
@@ -25,6 +26,8 @@ export const roteador = createBrowserRouter([
       { path: "definir-senha", element: <DefinirSenha /> },
       // Público: o tabuleiro de ambientação não depende de conta (é o link do site para os amigos).
       { path: "tabuleiro", element: <TabuleiroLivre /> },
+      // Público: a gravação de uma partida, para qualquer pessoa com o link assistir.
+      { path: "tabuleiro/:id", element: <AssistirGravacao /> },
       {
         element: <ExigirLogin />,
         children: [
@@ -42,7 +45,7 @@ export const roteador = createBrowserRouter([
                   { index: true, element: <Navigate to="/admin/usuarios" replace /> },
                   { path: "usuarios", element: <AdminUsuarios /> },
                   { path: "partidas", element: <AdminPartidas /> },
-                  { path: "log", element: <AdminLog /> },
+                  { path: "gravacoes", element: <AdminGravacoes /> },
                 ],
               },
             ],

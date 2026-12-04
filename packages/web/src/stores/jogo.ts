@@ -67,6 +67,8 @@ interface EstadoJogo extends Interacao {
   limparEscolha: () => void;
   cancelar: () => void;
   marcarAnimado: (seq: number) => void;
+  // Volta o marcador de animados (reprodução de gravação que retrocede: os dados rolam de novo).
+  rebobinar: (seq: number) => void;
   fecharCombate: (seq: number) => void;
 }
 
@@ -110,6 +112,7 @@ export const useJogo = create<EstadoJogo>()((set, get) => ({
   limparEscolha: () => set({ origem: null, destino: null, invalido: null, selecionado: null }),
   cancelar: () => set(SEM_INTERACAO),
   marcarAnimado: (seq) => set((s) => ({ seqAnimado: Math.max(s.seqAnimado, seq) })),
+  rebobinar: (seq) => set((s) => (s.seqAnimado > seq ? { seqAnimado: seq } : {})),
   fecharCombate: (combateFechadoNoSeq) => set({ combateFechadoNoSeq }),
 }));
 

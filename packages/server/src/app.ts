@@ -7,6 +7,7 @@ import { rotasDeAutenticacao } from "./auth/rotas.js";
 import { config } from "./config.js";
 import { bancoResponde } from "./db/index.js";
 import { registrarTratamentoDeErros } from "./erros.js";
+import { rotasDeGravacoes, rotasPublicasDeGravacoes } from "./gravacoes/rotas.js";
 import { registrarMetricas } from "./metricas.js";
 import { rotasDePartidas } from "./partidas/rotas.js";
 import { LIMITE_CORPO_GLOBAL, registrarSeguranca } from "./seguranca.js";
@@ -42,6 +43,8 @@ export async function criarApp(
   registrarMetricas(app);
   await app.register(rotasDeAutenticacao, { prefix: "/api/auth" });
   await app.register(rotasDePartidas, { prefix: "/api/partidas" });
+  await app.register(rotasDeGravacoes, { prefix: "/api/partidas" });
+  await app.register(rotasPublicasDeGravacoes, { prefix: "/api/gravacoes" });
   await app.register(rotasDeAdmin, { prefix: "/api/admin" });
   await app.register(rotasDeUsuarios, { prefix: "/api/usuarios" });
 

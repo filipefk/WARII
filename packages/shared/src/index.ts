@@ -9,6 +9,7 @@ export * from "./admin.js";
 export * from "./avatar.js";
 export * from "./auth.js";
 export * from "./escolha.js";
+export * from "./gravacoes.js";
 export * from "./parametros.js";
 export * from "./partidas.js";
 export * from "./socket.js";

@@ -10,6 +10,7 @@ import type { FastifyInstance } from "fastify";
 
 import { pool } from "../src/db/index.js";
 import { type AcaoCriacao, montarPartida } from "../src/partidas/inicio.js";
+import { nomesDosRobos } from "../src/partidas/robos.js";
 import {
   criarContasAtivas,
   encerrarAppDeTeste,
@@ -466,7 +467,7 @@ describe("rotas /api/partidas", { skip: motivoSemBanco, concurrency: false }, ()
     assert.equal(comRobo.statusCode, 201, comRobo.body);
     const robo = comRobo.json<PartidaLobbyDto>().participantes.find((p) => p.robo);
     assert.ok(robo, "robô não entrou");
-    assert.equal(robo.nome, "Robô Alfa");
+    assert.ok(nomesDosRobos().includes(robo.nome), `nome fora da lista: ${robo.nome}`);
     assert.ok(robo.cor !== null, "robô sem cor");
 
     // Cor do robô: só o anfitrião, e só de robô.
@@ -495,6 +496,12 @@ describe("rotas /api/partidas", { skip: motivoSemBanco, concurrency: false }, ()
       assert.equal((await pedir(a, "POST", `/${lobby.id}/robos`)).statusCode, 201);
     }
     assert.equal(await codigoDoErro(pedir(a, "POST", `/${lobby.id}/robos`), 409), "PARTIDA_CHEIA");
+    // Cada robô com um nome sorteado da lista, sem repetir na partida.
+    const cheia = (await pedir(a, "GET", `/${lobby.id}`)).json<PartidaLobbyDto>();
+    const nomes = cheia.participantes.filter((p) => p.robo).map((p) => p.nome);
+    assert.equal(nomes.length, 4);
+    assert.equal(new Set(nomes).size, 4);
+    assert.ok(nomes.every((n) => nomesDosRobos().includes(n)));
 
     const semRobo = await pedir(a, "DELETE", `/${lobby.id}/participantes/${robo.usuarioId}`);
     assert.equal(semRobo.statusCode, 200);

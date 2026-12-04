@@ -14,6 +14,7 @@ import type { FastifyBaseLogger } from "fastify";
 import { auditar } from "../auditoria.js";
 import { db } from "../db/index.js";
 import { acoesPartida, partidas, snapshots } from "../db/schema.js";
+import { fecharGravacaoAtiva } from "../gravacoes/gravacoes.js";
 import { contarAcao } from "../metricas.js";
 import { rngCrypto } from "../partidas/rng.js";
 import { emitirEstado } from "./emissao.js";
@@ -101,6 +102,7 @@ export async function aplicarEGravar(
         }),
       })
       .where(eq(partidas.id, partidaId));
+    if (terminou) await fecharGravacaoAtiva(tx, partidaId, seq);
     return "ok";
   });
 

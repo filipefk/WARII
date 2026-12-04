@@ -35,6 +35,14 @@ export type CriarPartidaEntrada = z.input<typeof CriarPartidaEntrada>;
 export const EntrarPartidaEntrada = z.strictObject({ token: esquemaTokenConvite });
 export type EntrarPartidaEntrada = z.infer<typeof EntrarPartidaEntrada>;
 
+// Iniciar a partida já gravando (gravações: o sorteio do distribuidor entra na gravação).
+export const IniciarPartidaEntrada = z
+  .strictObject({
+    gravar: z.boolean({ error: "informe se a partida começa gravando" }).default(false),
+  })
+  .default({ gravar: false });
+export type IniciarPartidaEntrada = z.input<typeof IniciarPartidaEntrada>;
+
 export const EscolherCorEntrada = z.strictObject({ cor: esquemaCor });
 export type EscolherCorEntrada = z.infer<typeof EscolherCorEntrada>;
 

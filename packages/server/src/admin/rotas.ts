@@ -1,4 +1,4 @@
-// Rotas /api/admin: cadastro de usuários e administração das partidas. Exigem login e `admin`
+// Rotas /api/admin: cadastro de usuários e administração das partidas e das gravações. Exigem login e `admin`
 // (403 SOMENTE_ADMIN). As regras ficam em usuarios.ts e partidas.ts; o socket é avisado do que
 // mudou por app.tempoReal.
 import {
@@ -6,6 +6,7 @@ import {
   DefinirAvatarEntrada,
   DefinirSenhaDoUsuarioEntrada,
   EditarUsuarioEntrada,
+  esquemaIdGravacao,
   esquemaIdPartida,
   esquemaIdUsuario,
   type LinkSenhaDto,
@@ -16,6 +17,11 @@ import { auditar } from "../auditoria.js";
 import { ErroDeConta, gerarLinkSenhaPorId } from "../auth/contas.js";
 import { exigirAdmin, exigirSessao, sessaoDa } from "../auth/plugin.js";
 import { responderEntradaInvalida, responderErro } from "../erros.js";
+import {
+  apagarGravacaoPeloAdmin,
+  ErroDeGravacao,
+  listarTodasAsGravacoes,
+} from "../gravacoes/gravacoes.js";
 import { listarLogDoUsuario } from "../logUsuarios.js";
 import {
   decodificarAvatar,
@@ -41,6 +47,7 @@ const LIMITE_ESCRITA = { max: 60, timeWindow: "1 minute" };
 
 const ParametroUsuario = z.object({ id: esquemaIdUsuario });
 const ParametroPartida = z.object({ id: esquemaIdPartida });
+const ParametroGravacao = z.object({ id: esquemaIdGravacao });
 
 async function responder(
   resposta: FastifyReply,
@@ -53,7 +60,7 @@ async function responder(
   } catch (erro) {
     if (erro instanceof ErroDeAvatar)
       return responderErro(resposta, 400, erro.codigo, erro.message);
-    if (erro instanceof ErroDeAdmin) {
+    if (erro instanceof ErroDeAdmin || erro instanceof ErroDeGravacao) {
       return responderErro(resposta, erro.status, erro.codigo, erro.message);
     }
     // Do link de senha: conta inexistente ou robô.
@@ -64,13 +71,14 @@ async function responder(
   }
 }
 
-const inexistente = (resposta: FastifyReply, oque: "USUARIO" | "PARTIDA") =>
-  responderErro(
-    resposta,
-    404,
-    `${oque}_INEXISTENTE`,
-    oque === "USUARIO" ? "usuário inexistente" : "partida inexistente",
-  );
+const MENSAGEM_INEXISTENTE = {
+  USUARIO: "usuário inexistente",
+  PARTIDA: "partida inexistente",
+  GRAVACAO: "gravação inexistente",
+} as const;
+
+const inexistente = (resposta: FastifyReply, oque: keyof typeof MENSAGEM_INEXISTENTE) =>
+  responderErro(resposta, 404, `${oque}_INEXISTENTE`, MENSAGEM_INEXISTENTE[oque]);
 
 export async function rotasDeAdmin(app: FastifyInstance): Promise<void> {
   app.addHook("preHandler", exigirSessao);
@@ -237,6 +245,22 @@ export async function rotasDeAdmin(app: FastifyInstance): Promise<void> {
       const { status } = await apagarPartida(params.data.id);
       auditar(requisicao.log, "partida_apagada", { adminId, partidaId: params.data.id, status });
       app.tempoReal.partidaApagada(params.data.id);
+    });
+  });
+
+  // ---- Gravações ----
+
+  app.get("/gravacoes", leitura, async (_requisicao, resposta) =>
+    responder(resposta, () => listarTodasAsGravacoes()),
+  );
+
+  app.delete("/gravacoes/:id", escrita, async (requisicao, resposta) => {
+    const params = ParametroGravacao.safeParse(requisicao.params);
+    if (!params.success) return inexistente(resposta, "GRAVACAO");
+    const adminId = sessaoDa(requisicao).usuario.id;
+    return responder(resposta, async () => {
+      await apagarGravacaoPeloAdmin(params.data.id);
+      auditar(requisicao.log, "gravacao_apagada", { adminId, gravacaoId: params.data.id });
     });
   });
 }

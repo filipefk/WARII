@@ -1,0 +1,1 @@
+ALTER TABLE "participantes" ADD COLUMN "nome_robo" text;

@@ -2,6 +2,7 @@
 import type {
   CriarUsuarioEntrada,
   EditarUsuarioEntrada,
+  GravacaoAdminDto,
   LinkSenhaDto,
   LogUsuarioDto,
   PartidaAdminDto,
@@ -30,4 +31,8 @@ export const apiAdmin = {
   listarPartidas: () => requisitar<PartidaAdminDto[]>("GET", "/admin/partidas"),
   encerrarPartida: (id: string) => requisitar<void>("POST", partida(id, "/encerrar")),
   apagarPartida: (id: string) => requisitar<void>("DELETE", partida(id)),
+
+  listarGravacoes: () => requisitar<GravacaoAdminDto[]>("GET", "/admin/gravacoes"),
+  apagarGravacao: (id: string) =>
+    requisitar<void>("DELETE", `/admin/gravacoes/${encodeURIComponent(id)}`),
 };

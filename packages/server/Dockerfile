@@ -35,6 +35,8 @@ RUN pnpm install --frozen-lockfile --prod --filter @warii/server... \
 
 COPY --from=build /app/packages/server/dist packages/server/dist
 COPY --from=build /app/packages/server/drizzle packages/server/drizzle
+# Nomes sorteados para os robôs (lidos de ../../nomes-robos.txt a partir de packages/server).
+COPY nomes-robos.txt ./
 
 ENV NODE_ENV=production
 ENV PORT=3000

@@ -142,12 +142,42 @@ function ehCriacao(acao: AcaoCriacao | Acao): acao is AcaoCriacao {
   return "participantes" in acao;
 }
 
+export type LinhaDoLog = Pick<LinhaAcao, "seq" | "usuarioId" | "tipo" | "acao" | "sorteios">;
+
+// Aplica uma linha do log ao estado (nulo antes da criação), com os sorteios gravados, e confere
+// que a ação vale e consome exatamente o que foi sorteado. Devolve o resultado (com os eventos).
+export function aplicarLinha(
+  estado: EstadoPartida | null,
+  linha: LinhaDoLog,
+): Extract<Resultado, { ok: true }> {
+  const rng = rngDeReplay(linha.sorteios);
+  let resultado: Resultado;
+  if (linha.seq === 0) {
+    if (linha.tipo !== TIPO_ACAO_CRIACAO || !ehCriacao(linha.acao)) {
+      throw new Error("seq 0 não é a criação da partida");
+    }
+    resultado = montarPartida(linha.acao, rng).resultado;
+  } else {
+    if (estado === null || linha.usuarioId === null || ehCriacao(linha.acao)) {
+      throw new Error(`ação seq ${linha.seq} sem estado anterior, sem jogador ou fora do lugar`);
+    }
+    resultado = aplicarAcao(estado, linha.usuarioId, linha.acao, rng);
+  }
+  if (!resultado.ok) {
+    throw new Error(`ação seq ${linha.seq} recusada na repetição: ${resultado.erro.codigo}`);
+  }
+  if (rng.restantes() !== 0) {
+    throw new Error(`ação seq ${linha.seq} deixou ${rng.restantes()} sorteios sem usar`);
+  }
+  return resultado;
+}
+
 // Repete as ações do log a partir de um estado (o do snapshot `desde`, ou nenhum se desde = -1),
 // com os sorteios gravados, e confere que todas valem e consomem exatamente o que foi sorteado.
 export function repetirLog(
   inicial: EstadoPartida | null,
   desde: number,
-  acoes: readonly LinhaAcao[],
+  acoes: readonly LinhaDoLog[],
   seqFinal: number,
 ): EstadoPartida {
   let estado = inicial;
@@ -156,26 +186,7 @@ export function repetirLog(
     if (linha.seq !== esperado) {
       throw new Error(`buraco no log: esperado seq ${esperado}, veio ${linha.seq}`);
     }
-    const rng = rngDeReplay(linha.sorteios);
-    let resultado: Resultado;
-    if (linha.seq === 0) {
-      if (linha.tipo !== TIPO_ACAO_CRIACAO || !ehCriacao(linha.acao)) {
-        throw new Error("seq 0 não é a criação da partida");
-      }
-      resultado = montarPartida(linha.acao, rng).resultado;
-    } else {
-      if (estado === null || linha.usuarioId === null || ehCriacao(linha.acao)) {
-        throw new Error(`ação seq ${linha.seq} sem estado anterior, sem jogador ou fora do lugar`);
-      }
-      resultado = aplicarAcao(estado, linha.usuarioId, linha.acao, rng);
-    }
-    if (!resultado.ok) {
-      throw new Error(`ação seq ${linha.seq} recusada na repetição: ${resultado.erro.codigo}`);
-    }
-    if (rng.restantes() !== 0) {
-      throw new Error(`ação seq ${linha.seq} deixou ${rng.restantes()} sorteios sem usar`);
-    }
-    estado = resultado.estado;
+    estado = aplicarLinha(estado, linha).estado;
     esperado++;
   }
   if (estado === null || esperado !== seqFinal + 1) {

@@ -21,11 +21,14 @@ export function CartasUsadas({
   mesa,
   geografia,
   onFechar,
+  naReproducao = false,
 }: {
   aviso: { seq: number; eventos: Evento[] };
   mesa: Mesa;
   geografia: Geografia;
   onFechar: () => void;
+  // Reprodução de gravação: sobre o mapa e sem barrar os cliques no painel (os controles).
+  naReproducao?: boolean;
 }) {
   const usos = aviso.eventos.filter(USOU_CARTAS);
   return (
@@ -34,6 +37,8 @@ export function CartasUsadas({
       chave={`cartasUsadas:${aviso.seq}`}
       titulo="Cartas usadas"
       largura="max-w-[620px]"
+      deixarClicarFora={naReproducao}
+      sobreOMapa={naReproducao}
       onEsc={onFechar}
     >
       {usos.map((e, k) => {

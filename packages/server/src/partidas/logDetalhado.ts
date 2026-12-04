@@ -28,7 +28,7 @@ import {
 } from "@warii/engine";
 import { asc, eq } from "drizzle-orm";
 import { db } from "../db/index.js";
-import { acoesPartida, partidas, participantes, usuarios } from "../db/schema.js";
+import { acoesPartida, nomeNaPartida, partidas, participantes, usuarios } from "../db/schema.js";
 import { type AcaoCriacao, montarPartida, TIPO_ACAO_CRIACAO } from "./inicio.js";
 import { ErroDeLobby } from "./lobby.js";
 
@@ -64,7 +64,7 @@ export async function gerarLogDetalhado(
   const lista = await db
     .select({
       id: participantes.usuarioId,
-      nome: usuarios.nome,
+      nome: nomeNaPartida,
       robo: usuarios.robo,
       assento: participantes.assento,
     })

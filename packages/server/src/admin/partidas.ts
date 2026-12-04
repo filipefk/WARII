@@ -6,7 +6,15 @@ import type { PartidaAdminDto, StatusPartida } from "@warii/shared";
 import { asc, desc, eq, inArray, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { db, type Transacao } from "../db/index.js";
-import { acoesPartida, partidas, participantes, snapshots, usuarios } from "../db/schema.js";
+import {
+  acoesPartida,
+  nomeNaPartida,
+  partidas,
+  participantes,
+  snapshots,
+  usuarios,
+} from "../db/schema.js";
+import { esquecerReproducoes, fecharGravacaoAtiva } from "../gravacoes/gravacoes.js";
 import { ErroDeAdmin } from "./usuarios.js";
 
 const partidaInexistente = () => new ErroDeAdmin(404, "PARTIDA_INEXISTENTE", "partida inexistente");
@@ -32,7 +40,7 @@ export async function listarTodasAsPartidas(): Promise<PartidaAdminDto[]> {
     .select({
       partidaId: participantes.partidaId,
       usuarioId: participantes.usuarioId,
-      nome: usuarios.nome,
+      nome: nomeNaPartida,
       robo: usuarios.robo,
       avatar: usuarios.avatarVersao,
     })
@@ -62,7 +70,15 @@ export async function listarTodasAsPartidas(): Promise<PartidaAdminDto[]> {
       vencedor:
         partida.vencedorId === null
           ? null
-          : { id: partida.vencedorId, nome: vencedorNome ?? "", avatar: vencedorAvatar ?? null },
+          : {
+              id: partida.vencedorId,
+              // Robô vencedor: o nome sorteado nesta partida.
+              nome:
+                porPartida.get(partida.id)?.find((j) => j.usuarioId === partida.vencedorId)?.nome ??
+                vencedorNome ??
+                "",
+              avatar: vencedorAvatar ?? null,
+            },
       seq: partida.seq,
       criadaEm: partida.criadaEm.toISOString(),
       iniciadaEm: partida.iniciadaEm?.toISOString() ?? null,
@@ -73,7 +89,7 @@ export async function listarTodasAsPartidas(): Promise<PartidaAdminDto[]> {
 
 async function travar(tx: Transacao, partidaId: string) {
   const [linha] = await tx
-    .select({ status: partidas.status })
+    .select({ status: partidas.status, seq: partidas.seq })
     .from(partidas)
     .where(eq(partidas.id, partidaId))
     .for("update");
@@ -84,7 +100,7 @@ async function travar(tx: Transacao, partidaId: string) {
 // Devolve o novo status (cancelada ou encerrada).
 export async function encerrarPartida(partidaId: string): Promise<StatusPartida> {
   return db.transaction(async (tx) => {
-    const { status } = await travar(tx, partidaId);
+    const { status, seq } = await travar(tx, partidaId);
     const agora = new Date();
     if (status === "aguardando") {
       await tx
@@ -98,6 +114,7 @@ export async function encerrarPartida(partidaId: string): Promise<StatusPartida>
         .update(partidas)
         .set({ status: "encerrada", encerradaEm: agora, atualizadaEm: agora })
         .where(eq(partidas.id, partidaId));
+      await fecharGravacaoAtiva(tx, partidaId, seq);
       return "encerrada";
     }
     throw new ErroDeAdmin(409, "PARTIDA_JA_ENCERRADA", "a partida já está encerrada ou cancelada");
@@ -106,8 +123,9 @@ export async function encerrarPartida(partidaId: string): Promise<StatusPartida>
 
 // Apaga a partida e tudo o que é dela. O log (acoes_partida) é só de inclusão: o trigger da
 // migration 0003 só deixa apagar com `warii.apagar_partida` ligado nesta transação.
+// As gravações vão junto (cascata) e as reproduções guardadas na memória são esquecidas.
 export async function apagarPartida(partidaId: string): Promise<{ status: StatusPartida }> {
-  return db.transaction(async (tx) => {
+  const apagada = await db.transaction(async (tx) => {
     const { status } = await travar(tx, partidaId);
     await tx.execute(sql`SELECT set_config('warii.apagar_partida', 'on', true)`);
     await tx.delete(snapshots).where(eq(snapshots.partidaId, partidaId));
@@ -116,4 +134,6 @@ export async function apagarPartida(partidaId: string): Promise<{ status: Status
     await tx.delete(partidas).where(eq(partidas.id, partidaId));
     return { status };
   });
+  esquecerReproducoes();
+  return apagada;
 }

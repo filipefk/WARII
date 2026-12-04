@@ -8,6 +8,7 @@ import { config } from "./config.js";
 import { pool } from "./db/index.js";
 import { prepararBanco } from "./db/preparar.js";
 import { opcoesDoLogger } from "./logger.js";
+import { MINIMO_NOMES_DE_ROBOS, nomesDosRobos } from "./partidas/robos.js";
 import { INTERVALO_LOG_METRICAS_MS, lerMetricas } from "./metricas.js";
 
 // Pasta gerada pelo `drizzle-kit generate`. Resolvida a partir deste arquivo de propósito:
@@ -96,6 +97,10 @@ try {
   const errosNosDados = conferirDados();
   if (errosNosDados.length > 0) {
     throw new Error(`dados estáticos do engine inválidos:\n- ${errosNosDados.join("\n- ")}`);
+  }
+  // Nomes dos robôs (nomes-robos.txt): sem o arquivo, ou com poucos nomes, nem sobe.
+  if (nomesDosRobos().length < MINIMO_NOMES_DE_ROBOS) {
+    throw new Error(`nomes-robos.txt precisa de pelo menos ${MINIMO_NOMES_DE_ROBOS} nomes`);
   }
   await prepararBanco(app.log, pastaDeMigrations);
   await app.listen({ port: config.PORT, host: config.HOST });
