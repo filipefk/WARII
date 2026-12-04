@@ -328,11 +328,6 @@ const ROTEIRO: readonly Passo[] = [
     duracaoMs: 2400,
   },
   {
-    acao: { tipo: "deslocar", origem: "egito", destino: "brasil", quantidade: 3 },
-    legenda: "Aerotransporte entre centros estratégicos: 3 exércitos voam do Egito para o Brasil.",
-    duracaoMs: 3400,
-  },
-  {
     acao: { tipo: "encerrarJogada" },
     legenda:
       "Ana encerra a jogada e, por ter conquistado um território, compra 3 cartas. A vez passa a Bruno.",

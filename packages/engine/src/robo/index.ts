@@ -18,6 +18,7 @@ import {
   territoriosVagos,
 } from "../regras/consultas.js";
 import type { EstadoJogador, EstadoPartida, JogadorId } from "../regras/estado.js";
+import { aerotransporteLivre } from "../regras/parametros.js";
 import type { Rng } from "../regras/rng.js";
 import { porTerritorio } from "../regras/util.js";
 import { estadoDaVisao, type VisaoPartida } from "../regras/visao.js";
@@ -385,8 +386,8 @@ function acoesDeDeslocamento(c: Contexto): Acao[] {
     for (const d of melhor(destinos, (v) => ameaca(c, v) + ruido(c))) {
       r.push({ tipo: "deslocar", origem: o, destino: d, quantidade });
     }
-    // CE no interior distante: aerotransporte para o CE de fronteira mais ameaçado.
-    if (territorio(o).centroEstrategico && d0 >= 2) {
+    // CE no interior distante: aerotransporte para o CE de fronteira mais ameaçado (regra opcional).
+    if (aerotransporteLivre(c.estado.parametros) && territorio(o).centroEstrategico && d0 >= 2) {
       const ces = centrosDe(c.estado, c.eu.id).filter((x) => x !== o && dist.get(x) === 0);
       for (const d of melhor(ces, (x) => ameaca(c, x))) {
         r.push({ tipo: "deslocar", origem: o, destino: d, quantidade });

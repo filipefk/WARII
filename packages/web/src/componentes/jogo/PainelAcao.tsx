@@ -5,6 +5,7 @@
 // que os importa daqui.
 import {
   type Acao,
+  aerotransporteLivre,
   cartaDeTroca,
   CONTINENTES,
   jogadorQueAge,
@@ -779,7 +780,11 @@ function Deslocar({ ctx, etapa }: { ctx: Contexto; etapa: Extract<Etapa, { tipo:
         </Dica>
       ) : destino === null ? (
         <Dica>
-          De <b>{nomeT(origem)}</b>: clique no destino (vizinho seu ou, entre CEs, aerotransporte).
+          De <b>{nomeT(origem)}</b>: clique no destino (
+          {aerotransporteLivre(ctx.visao.parametros)
+            ? "vizinho seu ou, entre CEs, aerotransporte"
+            : "vizinho seu"}
+          ).
         </Dica>
       ) : (
         <QuantoDeslocar

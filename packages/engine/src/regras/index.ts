@@ -28,6 +28,7 @@ export type * from "./estado.js";
 export type { Evento, TipoEvento } from "./eventos.js";
 export { objetivoCumprido } from "./objetivos.js";
 export {
+  aerotransporteLivre,
   type BonusContinente,
   comParametros,
   type Parametros,

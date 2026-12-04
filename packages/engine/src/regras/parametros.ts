@@ -43,6 +43,10 @@ export interface Parametros {
   readonly objetivoTresCentros: boolean;
   // Exércitos que entraram por conquista podem se mover na fase de deslocamento (§8.3; padrão: sim).
   readonly exercitosDaConquistaPodemDeslocar: boolean;
+  // Regra opcional: no deslocamento, mover exércitos de um CE próprio para outro sem cartas (§8.2).
+  // Partidas criadas antes deste parâmetro não o têm (undefined): seguem a regra antiga (ligada),
+  // para o log delas continuar se repetindo igual. Use aerotransporteLivre() para ler.
+  readonly aerotransporteLivre: boolean;
   // ⚠ Exércitos transportados por cartas contam para a regra de movimento único (§9.3 C).
   readonly transporteCartasContaMovimento: boolean;
   // ⚠ A vitória vale a qualquer momento, inclusive na vez de outro jogador (§10.3).
@@ -78,10 +82,16 @@ export const PARAMETROS_PADRAO: Parametros = {
   objetivoSubstitutoDestruir: true,
   objetivoTresCentros: false,
   exercitosDaConquistaPodemDeslocar: true,
+  aerotransporteLivre: false,
   transporteCartasContaMovimento: true,
   vitoriaAQualquerMomento: true,
   centroInformacoes: false,
 };
+
+// Aerotransporte CE → CE sem cartas no deslocamento (§8.2). Ausente (partida antiga) = ligado.
+export function aerotransporteLivre(p: Parametros): boolean {
+  return (p.aerotransporteLivre as boolean | undefined) !== false;
+}
 
 // Parâmetros padrão com alguns valores trocados (ex.: configuração do lobby).
 export function comParametros(alteracoes: Partial<Parametros> = {}): Parametros {
@@ -128,6 +138,7 @@ export function validarParametros(p: Parametros): string[] {
     "objetivoSubstitutoDestruir",
     "objetivoTresCentros",
     "exercitosDaConquistaPodemDeslocar",
+    "aerotransporteLivre",
     "transporteCartasContaMovimento",
     "vitoriaAQualquerMomento",
     "centroInformacoes",

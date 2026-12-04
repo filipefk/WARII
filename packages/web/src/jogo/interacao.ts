@@ -6,6 +6,7 @@
 // alvo conquistado, uma carta usada) simplesmente some.
 import {
   type Acao,
+  aerotransporteLivre,
   type AtaqueAereoEmCurso,
   type AtaqueTerrestreEmCurso,
   cartaDeTroca,
@@ -722,9 +723,10 @@ function explicarOrigem(
     return `Todos os vizinhos de ${nomeT(t)} são seus: não há adversário para atacar daí.`;
   }
   if (tipo === "deslocamento" && erros.length > 0 && erros.every((e) => e.codigo === "NAO_E_SEU")) {
-    const ce = dadosDoTerritorio(t).centroEstrategico
-      ? " nem há outro CE seu para aerotransporte"
-      : "";
+    const ce =
+      dadosDoTerritorio(t).centroEstrategico && aerotransporteLivre(visao.parametros)
+        ? " nem há outro CE seu para aerotransporte"
+        : "";
     return `Nenhum vizinho de ${nomeT(t)} é seu${ce}: não há para onde deslocar.`;
   }
   const mensagens = [...new Set(erros.map((e) => e.mensagem))];

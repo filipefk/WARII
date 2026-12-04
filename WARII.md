@@ -130,7 +130,7 @@ Mongólia-China, China-Índia, China-Vietnã, China-Vladivostok, China-Japão*
 > A ligação **México–Venezuela** é confirmada por um exemplo de deslocamento do manual (Brasil → Venezuela → México como territórios contíguos em sequência).
 
 - Na implementação, modele o mapa como um **grafo não direcionado** de adjacências.
-- **Aerotransporte** (seção 8.2): todos os centros estratégicos de um mesmo jogador formam uma "rede" à parte, só para deslocamento.
+- **Aerotransporte** (seção 8.2, regra opcional): todos os centros estratégicos de um mesmo jogador formam uma "rede" à parte, só para deslocamento.
 
 ---
 
@@ -187,7 +187,7 @@ Cada jogador, na sua vez, sem esperar os adversários colocarem peças, executa 
 1. **Recebe exércitos** e os coloca em territórios seus (seção 6.1 a 6.4)
 2. **Recebe bombardeiros** e os coloca na base aérea (seção 6.5)
 3. **Ataca**, se quiser: terrestre e aéreo, em qualquer ordem e quantidade (seção 7)
-4. **Desloca** exércitos, se quiser: terrestre e/ou aerotransporte (seção 8)
+4. **Desloca** exércitos, se quiser: terrestre e/ou aerotransporte, este só com a regra opcional ligada (seção 8)
 5. **Recebe cartas**, se conquistou pelo menos 1 território no turno (seção 9.2). Depois da compra, o turno **acaba**.
 
 As cartas de troca podem ser usadas **em qualquer momento da própria jogada** (seção 9.3), fora da ordem acima.
@@ -352,6 +352,7 @@ Depois de encerrar os ataques, o jogador pode reposicionar seus exércitos.
 ### 8.2 Aerotransporte
 - Mover exércitos de **um CE próprio para outro CE próprio**, mesmo que não sejam contíguos.
 - Vale a mesma regra: a origem mantém pelo menos 1 exército.
+- **Regra da casa:** o aerotransporte livre (sem cartas) é uma **regra opcional da partida, desligada por padrão** (§13.4). Desligada, o deslocamento é só por terra, e levar exércitos a distância só com o transporte por cartas (§9.3 C), que não muda.
 
 ### 8.3 Regra de movimento único
 - **Cada exército se move no máximo uma vez por turno.**
@@ -531,7 +532,7 @@ Para capturar um CI, conquiste o território onde ele está. Quem captura:
 
 ### 12.5 Deslocamento e aerotransporte do CI
 - Depois dos ataques, o CI pode ir para **1 território contíguo**, uma única vez por turno (sem encadear).
-- O CI pode ir **de um CE para outro CE** por via aérea, com as mesmas proibições de encadeamento da seção 8.3.
+- O CI pode ir **de um CE para outro CE** por via aérea, com as mesmas proibições de encadeamento da seção 8.3 (só com o aerotransporte livre ligado, §8.2).
 
 ---
 
@@ -565,7 +566,7 @@ SETUP_COLORS → SETUP_DEALER → SETUP_STRATEGIC_CENTERS → [SETUP_5P_CHOICE]
 - Recebimento: `max(3, floor(territorios/2))` + bônus de continente (no continente) + 1 por CE (no CE); bombardeiros = nº de CE, limitado ao que há na caixa.
 - Ataque terrestre: alvo vizinho, origem com ≥ 2 exércitos, dados = `min(3, origem−1)` × `min(3, alvo)`; na conquista, mover de 1 até o nº de dados do último ataque.
 - Ataque aéreo: alvo com ≥ 2 exércitos, bombardeiros da base e/ou da caixa (via cartas), total ≤ 10, bombardeio nunca deixa menos de 1, atacante pode encerrar entre ciclos, sobreviventes para a base aérea.
-- Movimento único por exército, por turno, sem combinar terra e aerotransporte.
+- Movimento único por exército, por turno, sem combinar terra e aerotransporte; aerotransporte livre CE → CE só com a regra opcional ligada (padrão: desligada).
 - Cartas: cada carta para uma só finalidade; numéricas só com carta de território; compra só com conquista, 3 cartas, mão ≤ 5; descarte reembaralhado ao chegar a 10.
 - Objetivos secretos: o servidor nunca envia a carta-objetivo de um jogador aos outros clientes, exceto ao captor de um CI (variante).
 - Dados: gerados **no servidor**, com log auditável.
@@ -588,6 +589,7 @@ SETUP_COLORS → SETUP_DEALER → SETUP_STRATEGIC_CENTERS → [SETUP_5P_CHOICE]
 | Objetivo substituto de "destruir cor" | conquistar 24 territórios (ligado) |
 | Objetivo de quem fica com 1 território (manual) | conquistar 3 CE (desligado); a troca é definitiva (§10.2 ⚠) |
 | Exércitos que entraram por conquista podem se deslocar (§8.3 ⚠) | sim (War clássico: não) |
+| Aerotransporte livre CE → CE no deslocamento, sem cartas (§8.2, regra da casa opcional) | desligado (manual: sempre permitido) |
 | Transporte por cartas conta para o movimento único (§9.3 ⚠) | sim |
 | Vitória a qualquer momento, inclusive na vez de outro (§10.3 ⚠) | sim (empate: prioridade ao jogador da vez, depois a ordem da mesa) |
 | Variante Centro de Informações | desligada |

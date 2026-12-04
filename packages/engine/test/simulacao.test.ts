@@ -36,6 +36,7 @@ const VARIANTES: readonly Parametros[] = [
   }),
   comParametros({
     exercitosDaConquistaPodemDeslocar: true,
+    aerotransporteLivre: true,
     transporteCartasContaMovimento: false,
     vitoriaAQualquerMomento: false,
   }),

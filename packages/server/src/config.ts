@@ -55,6 +55,13 @@ const esquema = z.object({
     .min(0)
     .max(60_000)
     .default(ESPERA_APOS_SORTEIO_MS),
+  // Espera dos robôs depois de um empate no sorteio do distribuidor, antes de jogar o dado do
+  // desempate (ms): a mesa vê o empate antes de os dados voltarem a rolar.
+  ROBO_ESPERA_EMPATE_MS: z.coerce.number().int().min(0).max(60_000).default(2_500),
+  // Espera a mais dos robôs, além de ROBO_ATRASO_MS, depois que um combate (terrestre ou ciclo
+  // aéreo) tem todos os dados rolados (ms): a mesa vê o resultado antes de rolarem de novo ou de
+  // a janela de combate fechar.
+  ROBO_ESPERA_COMBATE_MS: z.coerce.number().int().min(0).max(60_000).default(2_000),
   // Token (Bearer) que libera GET /api/metricas. Sem ele, a rota não existe (404).
   METRICAS_TOKEN: z.string().min(32, "deve ter pelo menos 32 caracteres").optional(),
 });

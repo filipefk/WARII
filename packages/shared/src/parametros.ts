@@ -36,6 +36,7 @@ export const esquemaParametros = z.strictObject({
   objetivoSubstitutoDestruir: z.boolean(),
   objetivoTresCentros: z.boolean(),
   exercitosDaConquistaPodemDeslocar: z.boolean(),
+  aerotransporteLivre: z.boolean(),
   transporteCartasContaMovimento: z.boolean(),
   vitoriaAQualquerMomento: z.boolean(),
   centroInformacoes: z.boolean(),

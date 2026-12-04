@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 
 import {
   type Acao,
+  aerotransporteLivre,
   aplicarAcao,
   CARTAS_DE_TROCA,
   cartaDeTroca,
@@ -355,9 +356,10 @@ export function escolherAcao(e: EstadoPartida, r: Rng): Acao {
         const movimentos = meus.flatMap((o) => {
           if (exercitosMoviveis(e, o) < 1) return [];
           const terrestres = [...vizinhos(o)].filter((d) => e.territorios[d].dono === j.id);
-          const aereos = territorio(o).centroEstrategico
-            ? centros.filter((d) => d !== o && !saoVizinhos(o, d))
-            : [];
+          const aereos =
+            aerotransporteLivre(e.parametros) && territorio(o).centroEstrategico
+              ? centros.filter((d) => d !== o && !saoVizinhos(o, d))
+              : [];
           return [...terrestres, ...aereos].map((d) => [o, d] as const);
         });
         if (movimentos.length > 0) {

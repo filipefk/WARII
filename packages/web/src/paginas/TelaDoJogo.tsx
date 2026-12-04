@@ -264,8 +264,6 @@ export function TelaDoJogo({ partidaId, lobby, presenca, jogo }: Props) {
                 sorteio={sorteio}
                 visao={visao}
                 mesa={mesa}
-                ultimos={jogo.ultimos}
-                seqEventos={jogo.seqEventos}
                 ocupado={ocupado}
                 onJogar={jogarDado}
               />

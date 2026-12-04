@@ -89,6 +89,12 @@ export const CAMPOS_PARAMETROS = {
     descricao:
       "Exércitos que entraram por conquista podem se mover no deslocamento do fim da vez (§8.3).",
   },
+  aerotransporteLivre: {
+    tipo: "booleano",
+    rotulo: "Aerotransporte livre entre CEs",
+    descricao:
+      "Regra opcional: no deslocamento, mover exércitos de um CE seu para outro CE seu, a qualquer distância, sem usar cartas (§8.2).",
+  },
   transporteCartasContaMovimento: {
     tipo: "booleano",
     rotulo: "Transporte por cartas conta como movimento",

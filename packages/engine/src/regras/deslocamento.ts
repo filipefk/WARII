@@ -5,6 +5,7 @@ import { territorio } from "../data/territorios.js";
 import { comprarCartas } from "./cartas.js";
 import { exercitosMoviveis } from "./consultas.js";
 import { type Contexto, daVez, emitir, exigirProprio } from "./contexto.js";
+import { aerotransporteLivre } from "./parametros.js";
 import { exigir, exigirQuantidade } from "./resultado.js";
 import { passarVez } from "./turno.js";
 
@@ -13,7 +14,8 @@ export function encerrarAtaques(ctx: Contexto): void {
   emitir(ctx, { tipo: "faseAlterada", jogador: daVez(ctx).id, fase: "DESLOCAR" });
 }
 
-// Entre territórios próprios vizinhos, ou de um CE próprio para outro (aerotransporte, §8.2).
+// Entre territórios próprios vizinhos, ou de um CE próprio para outro (aerotransporte, §8.2,
+// só com a regra opcional ligada).
 // O destino soma os que chegaram, e eles não saem mais nesta vez: isso cobre o encadeamento
 // terra → terra e as combinações com aerotransporte proibidas em §8.3.
 export function deslocar(
@@ -26,12 +28,18 @@ export function deslocar(
   const destino = exigirProprio(ctx, valorDestino, "Destino");
   exigir(origem !== destino, "ALVO_INVALIDO", "Origem e destino devem ser diferentes");
   const vizinhos = saoVizinhos(origem, destino);
+  const livre = aerotransporteLivre(ctx.estado.parametros);
   const aereo =
-    !vizinhos && territorio(origem).centroEstrategico && territorio(destino).centroEstrategico;
+    livre &&
+    !vizinhos &&
+    territorio(origem).centroEstrategico &&
+    territorio(destino).centroEstrategico;
   exigir(
     vizinhos || aereo,
     "NAO_VIZINHO",
-    "Só entre territórios vizinhos, ou de um CE para outro por aerotransporte",
+    livre
+      ? "Só entre territórios vizinhos, ou de um CE para outro por aerotransporte"
+      : "Só entre territórios vizinhos",
   );
   exigirQuantidade(quantidade);
   const maximo = exercitosMoviveis(ctx.estado, origem);

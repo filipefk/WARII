@@ -605,10 +605,34 @@ describe("Deslocamento (§8)", () => {
     );
   });
 
+  test("Aerotransporte CE → CE desligado por padrão (regra opcional)", () => {
+    const e = montar({
+      donos: { novayork: ["A", 4], japao: ["A", 1], china: ["B", 1] },
+      fase: "DESLOCAR",
+    });
+    recusa(
+      e,
+      "A",
+      { tipo: "deslocar", origem: "novayork", destino: "japao", quantidade: 3 },
+      "NAO_VIZINHO",
+    );
+    // Partida criada antes do parâmetro (campo ausente): segue a regra antiga, ligada.
+    const antiga = structuredClone(e);
+    Reflect.deleteProperty(antiga.parametros, "aerotransporteLivre");
+    const r = rodar(antiga, "A", {
+      tipo: "deslocar",
+      origem: "novayork",
+      destino: "japao",
+      quantidade: 3,
+    });
+    igual(eventos(r, "deslocamento")[0]?.aereo, true, "aerotransporte na partida antiga");
+  });
+
   test("Aerotransporte CE → CE e proibição de seguir para um vizinho", () => {
     let e = montar({
       donos: { novayork: ["A", 4], japao: ["A", 1], vladivostok: ["A", 1], china: ["B", 1] },
       fase: "DESLOCAR",
+      parametros: { aerotransporteLivre: true },
     });
     const r = rodar(e, "A", {
       tipo: "deslocar",

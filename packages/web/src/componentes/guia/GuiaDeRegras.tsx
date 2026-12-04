@@ -3,6 +3,7 @@
 // números que são parâmetros da partida (mínimo de recebimento, bônus, faces aéreas, cartas por
 // conquista…) vêm de `visao.parametros`. Precisa do <DefsDoJogo> montado na tela.
 import {
+  aerotransporteLivre,
   CENTROS_ESTRATEGICOS,
   cartaDeTroca,
   type CartaDeTroca,
@@ -83,7 +84,11 @@ function Visao() {
             dica: "dão exércitos e aviões extras",
           },
           { simbolo: "✈", titulo: "Bombardeiros", dica: "atacam qualquer ponto do mapa" },
-          { simbolo: "🛫", titulo: "Aerotransporte", dica: "tropas voam entre seus CEs" },
+          {
+            simbolo: "🛫",
+            titulo: "Aerotransporte",
+            dica: "tropas voam entre seus CEs (regra opcional)",
+          },
           {
             simbolo: "🃏",
             titulo: "Cartas de uso direto",
@@ -494,6 +499,7 @@ function Aereo({ ctx }: { ctx: Contexto }) {
 
 function Deslocar({ ctx }: { ctx: Contexto }) {
   const conquistaDesloca = ctx.visao.parametros.exercitosDaConquistaPodemDeslocar;
+  const aereoLivre = aerotransporteLivre(ctx.visao.parametros);
   return (
     <>
       <p>
@@ -505,7 +511,9 @@ function Deslocar({ ctx }: { ctx: Contexto }) {
           <b>Por terra:</b> entre territórios seus que sejam vizinhos.
         </li>
         <li>
-          <b>Aerotransporte:</b> de um CE seu para <b>outro CE seu</b>, a qualquer distância.
+          <b>Aerotransporte livre</b> (regra opcional,{" "}
+          {aereoLivre ? "ligada nesta partida" : "desligada nesta partida"}): de um CE seu para{" "}
+          <b>outro CE seu</b>, a qualquer distância, sem usar cartas.
         </li>
       </ul>
       <Caixa tipo="warn" titulo="Cada exército se move uma vez só por turno">
@@ -516,7 +524,8 @@ function Deslocar({ ctx }: { ctx: Contexto }) {
             { ok: false, texto: "os mesmos exércitos não seguem" },
           ]}
         />
-        Também não vale combinar: voar de um CE para outro e depois andar por terra, ou o contrário.
+        {aereoLivre &&
+          "Também não vale combinar: voar de um CE para outro e depois andar por terra, ou o contrário."}
       </Caixa>
       {conquistaDesloca ? (
         <p>

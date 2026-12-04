@@ -26,3 +26,5 @@ process.env.URL_PUBLICA = "http://localhost:5173";
 process.env.TRUST_PROXY = "false";
 process.env.ROBO_ATRASO_MS = "0";
 process.env.ROBO_ESPERA_SORTEIO_MS = "0";
+process.env.ROBO_ESPERA_EMPATE_MS = "0";
+process.env.ROBO_ESPERA_COMBATE_MS = "0";

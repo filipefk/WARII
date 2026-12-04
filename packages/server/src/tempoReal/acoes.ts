@@ -18,7 +18,12 @@ import { contarAcao } from "../metricas.js";
 import { rngCrypto } from "../partidas/rng.js";
 import { emitirEstado } from "./emissao.js";
 import { descartarPartida, guardarPartida, naFila, partidaAtiva } from "./partidasAtivas.js";
-import { agendarRobo, avisarSorteioConcluido } from "./robos.js";
+import {
+  agendarRobo,
+  avisarEmpateNoSorteio,
+  avisarResultadoDoCombate,
+  avisarSorteioConcluido,
+} from "./robos.js";
 import { salaDoJogador, type ServidorIo } from "./tipos.js";
 
 // Ações no máximo entre dois snapshots (além dos gravados a cada nova vez e no fim).
@@ -124,6 +129,13 @@ export async function aplicarEGravar(
   if (terminou) auditar(log, "partida_encerrada", { partidaId, vencedorId: novo.vencedor, seq });
   if (resultado.eventos.some((e) => e.tipo === "distribuidorSorteado")) {
     avisarSorteioConcluido(partidaId);
+  } else if (resultado.eventos.some((e) => e.tipo === "empateNoSorteio")) {
+    avisarEmpateNoSorteio(partidaId);
+  } else if (
+    resultado.eventos.some((e) => e.tipo === "ataqueTerrestre" || e.tipo === "cicloAereo")
+  ) {
+    // Todos os dados do combate na mesa: os robôs esperam um pouco mais antes de seguir.
+    avisarResultadoDoCombate(partidaId);
   }
   guardarPartida(partidaId, {
     estado: novo,

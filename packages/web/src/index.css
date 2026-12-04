@@ -150,6 +150,7 @@
 :root {
   --opacidade-esmaecido: 0.35;
   --opacidade-desabilitado: 0.5;
+  --opacidade-dado-fora: 0.65;
   --opacidade-radar: 0.09;
   color-scheme: dark;
 }
@@ -975,6 +976,29 @@
   }
 }
 
+/* Destaque de um dado do sorteio do distribuidor (o vencedor e os empatados que ainda precisam
+   jogar): borda âmbar grossa com um brilho que pulsa. */
+@keyframes dado-destaque {
+  0%,
+  100% {
+    box-shadow: 0 0 6px 1px var(--color-accent);
+  }
+  50% {
+    box-shadow: 0 0 18px 5px var(--color-accent);
+  }
+}
+.dado-destaque {
+  outline: 3px solid var(--color-accent);
+  outline-offset: 5px;
+  animation: dado-destaque 1.4s ease-in-out infinite;
+}
+/* Lançado agora: o destaque entra junto com o lançamento. */
+.dado-lancado.dado-destaque {
+  animation:
+    dado-lancado 0.9s cubic-bezier(0.2, 0.7, 0.3, 1) both,
+    dado-destaque 1.4s ease-in-out 0.9s infinite;
+}
+
 /* Botão "Jogar dado" do sorteio do distribuidor: a borda âmbar pulsa para chamar o jogador. */
 @keyframes chamar-atencao {
   0% {
@@ -992,7 +1016,9 @@
 
 @media (prefers-reduced-motion: reduce) {
   .dado-lancado,
+  .dado-lancado.dado-destaque,
   .dado-recolhido,
+  .dado-destaque,
   .chamar-atencao:not(:disabled) {
     animation: none;
   }

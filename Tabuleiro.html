@@ -1005,7 +1005,7 @@ const RULES = () => {
     <div class="flow">
       <div class="step"><b>📍</b>Centros estratégicos<br><span class="hint">dão exércitos e aviões extras</span></div>
       <div class="step"><b>✈</b>Bombardeiros<br><span class="hint">atacam qualquer ponto do mapa</span></div>
-      <div class="step"><b>🛫</b>Aerotransporte<br><span class="hint">tropas voam entre seus CEs</span></div>
+      <div class="step"><b>🛫</b>Aerotransporte<br><span class="hint">tropas voam entre seus CEs (regra opcional)</span></div>
       <div class="step"><b>🃏</b>Cartas de uso direto<br><span class="hint">reforço, bombardeio ou transporte</span></div>
     </div>`],
   ["pecas", "2. Componentes", `
@@ -1118,11 +1118,11 @@ const RULES = () => {
     <p>Depois dos ataques, você pode reorganizar suas tropas, sempre deixando 1 exército em cada território:</p>
     <ul>
       <li><b>Por terra:</b> entre territórios seus que sejam vizinhos.</li>
-      <li><b>Aerotransporte:</b> de um CE seu para <b>outro CE seu</b>, a qualquer distância.</li>
+      <li><b>Aerotransporte livre</b> (regra opcional, desligada por padrão): de um CE seu para <b>outro CE seu</b>, a qualquer distância, sem usar cartas.</li>
     </ul>
     <div class="box warn"><b>Cada exército se move uma vez só por turno</b>
       <div class="chain"><span class="t">Brasil</span><span class="good">→ ok</span><span class="t">Venezuela</span><span class="bad">→ ✗ os mesmos exércitos não seguem</span><span class="t">México</span></div>
-      Também não vale combinar: voar de um CE para outro e depois andar por terra, ou o contrário.</div>
+      Com o aerotransporte livre ligado, também não vale combinar: voar de um CE para outro e depois andar por terra, ou o contrário.</div>
     <p>Os exércitos que entraram num território por <b>conquista</b> também podem se deslocar. Ex.: a China conquista a Índia e move 3 exércitos para lá; no deslocamento, 2 deles podem seguir para o Oriente Médio.</p>`],
   ["cartas", "10. Cartas de troca", `
     <h4>Comprando</h4>
