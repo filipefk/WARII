@@ -201,6 +201,9 @@ export function TocadorDeGravacao({
   const [velocidade, setVelocidade] = useState<Velocidade>(1);
   const [cartasFechadasNoSeq, setCartasFechadasNoSeq] = useState(-1);
   const [vitoriaFechada, setVitoriaFechada] = useState(false);
+  // Conta os retrocessos: os dados do sorteio remontam, e os que voltarem a cair rolam de novo
+  // (o componente guarda, ao montar, os dados que já estavam na mesa e não os anima).
+  const [retrocessos, setRetrocessos] = useState(0);
   const [janela, setJanela] = useState<"galeria" | "guia" | "cartas" | null>(null);
   const [selecionado, setSelecionado] = useState<TerritorioId | null>(null);
   const abrirPartida = useJogo((s) => s.abrirPartida);
@@ -242,7 +245,10 @@ export function TocadorDeGravacao({
   const irPara = (i: number) => {
     const destino = Math.max(0, Math.min(total, i));
     // Voltando, as jogadas seguintes ainda não foram "vistas": os dados delas rolam de novo.
-    if (destino < indice) rebobinar(destino === 0 ? inicial.seq : (quadros[destino - 1]?.seq ?? 0));
+    if (destino < indice) {
+      rebobinar(destino === 0 ? inicial.seq : (quadros[destino - 1]?.seq ?? 0));
+      setRetrocessos((n) => n + 1);
+    }
     setIndice(destino);
     setVitoriaFechada(false);
   };
@@ -354,6 +360,7 @@ export function TocadorDeGravacao({
           sobreAMesa={
             sorteio ? (
               <DadosDoSorteio
+                key={retrocessos}
                 geografia={geografia}
                 sorteio={sorteio}
                 visao={visao}
