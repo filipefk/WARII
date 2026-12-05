@@ -4,16 +4,26 @@
 // espera nem câmera: o log não os tem. Operações com a linha da partida travada, como no lobby.
 import { visaoDoJogador } from "@warii/engine";
 import {
+  type AcessoGravacaoAdminDto,
+  type AcessoGravacaoDto,
   CAMINHO_GRAVACAO,
   carregarGeografia,
   type GravacaoAdminDto,
   type GravacaoDto,
+  type PaginaAcessosGravacoesDto,
   type StatusPartida,
 } from "@warii/shared";
-import { and, asc, desc, eq, gt, isNull, lte } from "drizzle-orm";
+import { and, asc, desc, eq, gt, isNull, lte, sql } from "drizzle-orm";
+import {
+  antesDoCursor,
+  LINHAS_POR_PAGINA_SEGURANCA,
+  paginar,
+  textoDoCursor,
+} from "../auditoriaSeguranca.js";
 import { config } from "../config.js";
 import { db, type Executor, type Transacao } from "../db/index.js";
 import {
+  acessosGravacoes,
   acoesPartida,
   gravacoes,
   nomeNaPartida,
@@ -208,6 +218,7 @@ export async function listarTodasAsGravacoes(): Promise<GravacaoAdminDto[]> {
       partidaSeq: partidas.seq,
       gravadorNome: usuarios.nome,
       gravadorAvatar: usuarios.avatarVersao,
+      acessos: sql<number>`(select count(*)::int from ${acessosGravacoes} where ${acessosGravacoes.gravacaoId} = ${gravacoes.id})`,
     })
     .from(gravacoes)
     .innerJoin(partidas, eq(partidas.id, gravacoes.partidaId))
@@ -217,7 +228,75 @@ export async function listarTodasAsGravacoes(): Promise<GravacaoAdminDto[]> {
     ...paraDto(l.gravacao, l.partidaSeq),
     partida: { id: l.gravacao.partidaId, nome: l.partidaNome, status: l.partidaStatus },
     gravador: { id: l.gravacao.usuarioId, nome: l.gravadorNome, avatar: l.gravadorAvatar },
+    acessos: l.acessos,
   }));
+}
+
+// O mesmo IP assistindo a mesma gravação dentro desta janela conta um acesso só.
+export const JANELA_ACESSO_GRAVACAO = "5 hours";
+
+// Acesso pelo link público. Um insert só: não grava se o IP já tem acesso a esta gravação na janela.
+export async function registrarAcessoGravacao(gravacaoId: string, ip: string): Promise<void> {
+  await db.execute(sql`
+    insert into ${acessosGravacoes} (gravacao_id, ip)
+    select ${gravacaoId}, ${ip}
+    where not exists (
+      select 1 from ${acessosGravacoes}
+      where ${acessosGravacoes.gravacaoId} = ${gravacaoId}
+        and ${acessosGravacoes.ip} = ${ip}
+        and ${acessosGravacoes.criadoEm} > now() - ${JANELA_ACESSO_GRAVACAO}::interval
+    )`);
+}
+
+// Acessos a todas as gravações (administrador, aba Segurança), em páginas do mais recente ao mais
+// antigo, antes do instante `antes` (o `proximo` da página anterior).
+export async function listarAcessosDeTodasAsGravacoes(
+  antes?: string,
+): Promise<PaginaAcessosGravacoesDto> {
+  const linhas = await db
+    .select({
+      id: acessosGravacoes.id,
+      ip: acessosGravacoes.ip,
+      criadoEm: acessosGravacoes.criadoEm,
+      cursor: textoDoCursor(acessosGravacoes.criadoEm),
+      gravacaoId: gravacoes.id,
+      partidaId: partidas.id,
+      partidaNome: partidas.nome,
+      gravadorId: usuarios.id,
+      gravadorNome: usuarios.nome,
+    })
+    .from(acessosGravacoes)
+    .innerJoin(gravacoes, eq(gravacoes.id, acessosGravacoes.gravacaoId))
+    .innerJoin(partidas, eq(partidas.id, gravacoes.partidaId))
+    .innerJoin(usuarios, eq(usuarios.id, gravacoes.usuarioId))
+    .where(antesDoCursor(acessosGravacoes.criadoEm, antes))
+    .orderBy(desc(acessosGravacoes.criadoEm))
+    .limit(LINHAS_POR_PAGINA_SEGURANCA + 1);
+  const { pagina, proximo } = paginar(linhas);
+  const dtos: AcessoGravacaoAdminDto[] = pagina.map((l) => ({
+    id: l.id,
+    ip: l.ip,
+    criadoEm: l.criadoEm.toISOString(),
+    gravacao: { id: l.gravacaoId, url: urlDaGravacao(l.gravacaoId) },
+    partida: { id: l.partidaId, nome: l.partidaNome },
+    gravador: { id: l.gravadorId, nome: l.gravadorNome },
+  }));
+  return { linhas: dtos, proximo };
+}
+
+// Acessos de uma gravação (administrador), do mais recente ao mais antigo.
+export async function listarAcessosDaGravacao(gravacaoId: string): Promise<AcessoGravacaoDto[]> {
+  const [existe] = await db
+    .select({ id: gravacoes.id })
+    .from(gravacoes)
+    .where(eq(gravacoes.id, gravacaoId));
+  if (!existe) throw gravacaoInexistente();
+  const linhas = await db
+    .select({ ip: acessosGravacoes.ip, criadoEm: acessosGravacoes.criadoEm })
+    .from(acessosGravacoes)
+    .where(eq(acessosGravacoes.gravacaoId, gravacaoId))
+    .orderBy(desc(acessosGravacoes.criadoEm));
+  return linhas.map((l) => ({ ip: l.ip, criadoEm: l.criadoEm.toISOString() }));
 }
 
 // Apagada pelo administrador (também a que está gravando: a partida segue sem gravar).

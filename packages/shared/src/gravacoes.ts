@@ -33,6 +33,29 @@ export interface GravacaoDto {
 export interface GravacaoAdminDto extends GravacaoDto {
   partida: { id: string; nome: string; status: StatusPartida };
   gravador: { id: string; nome: string; avatar: VersaoAvatar };
+  // Acessos pelo link público (um por IP a cada 5 h).
+  acessos: number;
+}
+
+// Acessos a uma gravação (GET /api/admin/gravacoes/:id/acessos), do mais recente ao mais antigo.
+export interface AcessoGravacaoDto {
+  ip: string;
+  criadoEm: string;
+}
+
+// Acessos a todas as gravações (GET /api/admin/seguranca/gravacoes?antes=<iso>, aba Segurança), do
+// mais recente ao mais antigo, em páginas como os acessos negados.
+export interface AcessoGravacaoAdminDto extends AcessoGravacaoDto {
+  id: string;
+  gravacao: { id: string; url: string };
+  partida: { id: string; nome: string };
+  gravador: { id: string; nome: string };
+}
+
+export interface PaginaAcessosGravacoesDto {
+  linhas: AcessoGravacaoAdminDto[];
+  // Valor de `antes` para a próxima página; nulo quando acabou.
+  proximo: string | null;
 }
 
 export interface QuadroDaReproducaoDto {

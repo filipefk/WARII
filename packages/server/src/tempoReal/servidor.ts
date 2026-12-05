@@ -13,6 +13,7 @@ import {
 import type { FastifyBaseLogger, FastifyInstance } from "fastify";
 import { Server } from "socket.io";
 import { auditar } from "../auditoria.js";
+import { registrarAcessoNegado } from "../auditoriaSeguranca.js";
 import { sessaoAtiva } from "../auth/sessoes.js";
 import { mensagemDaEntradaInvalida } from "../erros.js";
 import { contarErroInterno } from "../metricas.js";
@@ -106,10 +107,35 @@ function responderPedido(
   void pedido().then(responder, (erro: unknown) => responder(converterErro(log, erro)));
 }
 
+// Pedido do socket recusado por acesso (não por regra do jogo): linha em auditoria_seguranca.
+function negarNoSocket(
+  log: FastifyBaseLogger,
+  socket: SocketDoJogo,
+  codigo: string,
+  evento: string,
+  detalhes?: string,
+): Promise<void> {
+  return registrarAcessoNegado(log, {
+    canal: "socket",
+    codigo,
+    usuarioId: socket.data.usuarioId,
+    ip: socket.handshake.address,
+    caminho: evento,
+    userAgent: socket.handshake.headers["user-agent"],
+    detalhes,
+  });
+}
+
 // A conexão pode durar mais que a sessão: confere de novo a cada pedido.
-async function exigirSessaoAtiva(socket: SocketDoJogo): Promise<void> {
+async function exigirSessaoAtiva(
+  socket: SocketDoJogo,
+  log: FastifyBaseLogger,
+  evento: string,
+  partidaId: string,
+): Promise<void> {
   if (await sessaoAtiva(socket.data.sessaoId)) return;
   socket.disconnect(true);
+  await negarNoSocket(log, socket, "NAO_AUTENTICADO", evento, `partida ${partidaId}`);
   throw new ErroDeTempoReal("NAO_AUTENTICADO", "faça login para continuar");
 }
 
@@ -123,6 +149,7 @@ function idDaPartida(bruto: unknown): string {
 // fora da partida, outro jogador, seq passado, partida fora da memória) é ignorado.
 async function escolher(
   socket: SocketDoJogo,
+  log: FastifyBaseLogger,
   brutoId: unknown,
   brutoEscolha: unknown,
 ): Promise<void> {
@@ -132,7 +159,7 @@ async function escolher(
   const partidaId = id.data;
   const { usuarioId } = socket.data;
   if (!socket.rooms.has(salaDoJogador(partidaId, usuarioId))) return;
-  await exigirSessaoAtiva(socket);
+  await exigirSessaoAtiva(socket, log, "escolha", partidaId);
   await naFila(partidaId, async () => {
     const partida = await partidaAtiva(partidaId);
     // No sorteio do distribuidor não há escolha a transmitir (cada um só rola o seu dado).
@@ -162,7 +189,7 @@ export function registrarTempoReal(app: FastifyInstance): void {
 
   async function entrar(socket: SocketDoJogo, bruto: unknown): Promise<Confirmacao> {
     const partidaId = idDaPartida(bruto);
-    await exigirSessaoAtiva(socket);
+    await exigirSessaoAtiva(socket, log, "entrarNaPartida", partidaId);
     const { usuarioId } = socket.data;
     return naFila(partidaId, async () => {
       const lobby = await obterLobby(partidaId, usuarioId);
@@ -195,9 +222,10 @@ export function registrarTempoReal(app: FastifyInstance): void {
     }
     const { usuarioId } = socket.data;
     if (!socket.rooms.has(salaDoJogador(partidaId, usuarioId))) {
+      await negarNoSocket(log, socket, "FORA_DA_PARTIDA", "acao", `partida ${partidaId}`);
       throw new ErroDeTempoReal("FORA_DA_PARTIDA", "entre na partida antes de jogar");
     }
-    await exigirSessaoAtiva(socket);
+    await exigirSessaoAtiva(socket, log, "acao", partidaId);
     return processarAcao(io, log, partidaId, usuarioId, acao.data);
   }
 
@@ -223,6 +251,13 @@ export function registrarTempoReal(app: FastifyInstance): void {
         confirmar(falha("LIMITE_EXCEDIDO", "muitas mensagens; aguarde um pouco"));
       if (veredito === "desconectar") {
         auditar(log, "socket_excesso_de_mensagens", { usuarioId });
+        void negarNoSocket(
+          log,
+          socket,
+          "LIMITE_EXCEDIDO",
+          typeof pacote[0] === "string" ? pacote[0] : "?",
+          "desconectado por excesso de mensagens",
+        );
         socket.disconnect(true);
       }
     });
@@ -236,7 +271,7 @@ export function registrarTempoReal(app: FastifyInstance): void {
     });
 
     socket.on("escolha", (partidaId: unknown, escolha: unknown) => {
-      escolher(socket, partidaId, escolha).catch(() => undefined);
+      escolher(socket, log, partidaId, escolha).catch(() => undefined);
     });
 
     socket.on("deixarPartida", (bruto: unknown) => {

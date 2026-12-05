@@ -15,6 +15,7 @@ import {
   obterImagem,
   obterReproducao,
   pararGravacao,
+  registrarAcessoGravacao,
 } from "./gravacoes.js";
 
 const LIMITE_CORPO = 1024;
@@ -147,6 +148,12 @@ export async function rotasPublicasDeGravacoes(app: FastifyInstance): Promise<vo
     if (!params.success) return gravacaoInexistente(resposta);
     try {
       const reproducao = await obterReproducao(params.data.id);
+      // Quem assistiu (um registro por IP a cada 5 h). Falha aqui não impede assistir.
+      try {
+        await registrarAcessoGravacao(params.data.id, requisicao.ip);
+      } catch (erro) {
+        requisicao.log.warn({ err: erro }, "falha ao registrar o acesso à gravação");
+      }
       resposta.header("cache-control", "private, no-cache");
       const aceita = requisicao.headers["accept-encoding"] ?? "";
       if (/\bgzip\b/.test(aceita)) {

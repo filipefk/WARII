@@ -32,7 +32,7 @@ export async function limparBanco(): Promise<void> {
   for (let tentativa = 1; ; tentativa++) {
     try {
       await pool.query(
-        "TRUNCATE usuarios, avatares, sessoes, tokens_senha, partidas, participantes, acoes_partida, snapshots, log_usuarios, gravacoes",
+        "TRUNCATE usuarios, avatares, sessoes, tokens_senha, partidas, participantes, acoes_partida, snapshots, log_usuarios, gravacoes, acessos_gravacoes, auditoria_seguranca",
       );
       return;
     } catch (erro) {

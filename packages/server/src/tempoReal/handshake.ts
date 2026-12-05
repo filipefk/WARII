@@ -6,6 +6,7 @@ import type { FastifyBaseLogger } from "fastify";
 import { NOME_COOKIE_SESSAO } from "../auth/plugin.js";
 import { sessaoPorToken } from "../auth/sessoes.js";
 import { auditar } from "../auditoria.js";
+import { registrarAcessoNegado } from "../auditoriaSeguranca.js";
 import { origemPermitida } from "../origem.js";
 import type { SocketDoJogo } from "./tipos.js";
 
@@ -29,12 +30,33 @@ export async function autenticarSocket(
         origem: cabecalhos.origin,
         site: cabecalhos["sec-fetch-site"],
       });
+      await registrarAcessoNegado(log, {
+        canal: "socket",
+        codigo: "ORIGEM_RECUSADA",
+        ip: socket.handshake.address,
+        caminho: "conexão",
+        userAgent: cabecalhos["user-agent"],
+        detalhes: `origem: ${cabecalhos.origin ?? "-"} · site: ${cabecalhos["sec-fetch-site"] ?? "-"}`,
+      });
       return erroDeConexao("ORIGEM_RECUSADA", "origem da conexão não permitida");
     }
     const cabecalho = cabecalhos.cookie;
     const token = cabecalho ? fastifyCookie.parse(cabecalho)[NOME_COOKIE_SESSAO] : undefined;
     const sessao = token ? await sessaoPorToken(token) : undefined;
-    if (!sessao) return erroDeConexao("NAO_AUTENTICADO", "faça login para continuar");
+    if (!sessao) {
+      // Sem cookie não é tentativa: o front só conecta com sessão. Com cookie inválido, é.
+      if (token !== undefined) {
+        await registrarAcessoNegado(log, {
+          canal: "socket",
+          codigo: "NAO_AUTENTICADO",
+          ip: socket.handshake.address,
+          caminho: "conexão",
+          userAgent: cabecalhos["user-agent"],
+          detalhes: "sessão inválida ou expirada",
+        });
+      }
+      return erroDeConexao("NAO_AUTENTICADO", "faça login para continuar");
+    }
     socket.data.usuarioId = sessao.usuario.id;
     socket.data.sessaoId = sessao.sessaoId;
     return undefined;

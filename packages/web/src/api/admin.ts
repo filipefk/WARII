@@ -1,10 +1,13 @@
 // Rotas /api/admin (só para administradores).
 import type {
+  AcessoGravacaoDto,
   CriarUsuarioEntrada,
   EditarUsuarioEntrada,
   GravacaoAdminDto,
   LinkSenhaDto,
   LogUsuarioDto,
+  PaginaAcessosGravacoesDto,
+  PaginaAcessosNegadosDto,
   PartidaAdminDto,
   UsuarioAdminDto,
 } from "@warii/shared";
@@ -36,4 +39,19 @@ export const apiAdmin = {
   listarGravacoes: () => requisitar<GravacaoAdminDto[]>("GET", "/admin/gravacoes"),
   apagarGravacao: (id: string) =>
     requisitar<void>("DELETE", `/admin/gravacoes/${encodeURIComponent(id)}`),
+  acessosDaGravacao: (id: string) =>
+    requisitar<AcessoGravacaoDto[]>("GET", `/admin/gravacoes/${encodeURIComponent(id)}/acessos`),
+
+  listarAcessosNegados: (antes?: string) =>
+    requisitar<PaginaAcessosNegadosDto>(
+      "GET",
+      antes ? `/admin/seguranca?antes=${encodeURIComponent(antes)}` : "/admin/seguranca",
+    ),
+  listarAcessosAsGravacoes: (antes?: string) =>
+    requisitar<PaginaAcessosGravacoesDto>(
+      "GET",
+      antes
+        ? `/admin/seguranca/gravacoes?antes=${encodeURIComponent(antes)}`
+        : "/admin/seguranca/gravacoes",
+    ),
 };

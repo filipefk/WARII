@@ -5,9 +5,11 @@ import assert from "node:assert/strict";
 import { after, before, beforeEach, describe, test } from "node:test";
 
 import type {
+  AcessoNegadoDto,
   ErroApi,
   LinkSenhaDto,
   LogUsuarioDto,
+  PaginaAcessosNegadosDto,
   PartidaAdminDto,
   PartidaLobbyDto,
   UsuarioAdminDto,
@@ -411,5 +413,89 @@ describe("rotas /api/admin", { skip: motivoSemBanco, concurrency: false }, () =>
       >().length,
       0,
     );
+  });
+
+  // ---- Auditoria de segurança ----
+
+  async function acessosNegados(): Promise<AcessoNegadoDto[]> {
+    const r = await pedir(admin.sessao, "GET", "/api/admin/seguranca");
+    assert.equal(r.statusCode, 200, r.body);
+    return r.json<PaginaAcessosNegadosDto>().linhas;
+  }
+
+  test("segurança: 403 de quem não é admin vira linha com o usuário", async () => {
+    const comum = await criarContaAtiva(app, "comum@teste.local", "Comum");
+    const ip = ipNovo();
+    const r = await requisitar(app, { url: "/api/admin/usuarios", sessao: comum.sessao, ip });
+    assert.equal(r.statusCode, 403);
+    const [linha] = await acessosNegados();
+    assert.ok(linha);
+    assert.equal(linha.canal, "http");
+    assert.equal(linha.status, 403);
+    assert.equal(linha.codigo, "SOMENTE_ADMIN");
+    assert.deepEqual(linha.usuario, { id: comum.id, nome: "Comum" });
+    assert.equal(linha.ip, ip);
+    assert.equal(linha.metodo, "GET");
+    assert.equal(linha.caminho, "/api/admin/usuarios");
+  });
+
+  test("segurança: login errado guarda o e-mail mascarado, nunca a senha", async () => {
+    const r = await requisitar(app, {
+      metodo: "POST",
+      url: "/api/auth/login",
+      corpo: { email: "fulano@teste.local", senha: "senha-errada-123" },
+      ip: ipNovo(),
+    });
+    assert.equal(r.statusCode, 401);
+    const [linha] = await acessosNegados();
+    assert.ok(linha);
+    assert.equal(linha.codigo, "CREDENCIAIS_INVALIDAS");
+    assert.equal(linha.usuario, null);
+    assert.match(linha.detalhes ?? "", /f\*\*\*@teste\.local/);
+    assert.doesNotMatch(JSON.stringify(linha), /senha-errada/);
+  });
+
+  test("segurança: /api/auth/eu sem cookie não conta; com cookie inválido, conta", async () => {
+    const semCookie = await requisitar(app, { url: "/api/auth/eu", ip: ipNovo() });
+    assert.equal(semCookie.statusCode, 401);
+    assert.equal((await acessosNegados()).length, 0);
+    const invalido = await requisitar(app, {
+      url: "/api/auth/eu",
+      sessao: "x".repeat(43),
+      ip: ipNovo(),
+    });
+    assert.equal(invalido.statusCode, 401);
+    const linhas = await acessosNegados();
+    assert.equal(linhas.length, 1);
+    assert.equal(linhas[0]?.codigo, "NAO_AUTENTICADO");
+  });
+
+  test("segurança: POST de outra origem fica registrado", async () => {
+    const r = await requisitar(app, {
+      metodo: "POST",
+      url: "/api/partidas",
+      corpo: { nome: "X" },
+      sessao: admin.sessao,
+      ip: ipNovo(),
+      cabecalhos: { origin: "https://malicioso.example" },
+    });
+    assert.equal(r.statusCode, 403);
+    const [linha] = await acessosNegados();
+    assert.equal(linha?.codigo, "ORIGEM_RECUSADA");
+    assert.equal(linha?.metodo, "POST");
+  });
+
+  test("segurança: cursor por instante e consulta inválida", async () => {
+    for (let i = 0; i < 3; i++) {
+      await requisitar(app, { url: "/api/partidas", ip: ipNovo() });
+    }
+    const todas = await acessosNegados();
+    assert.equal(todas.length, 3);
+    const invalida = await pedir(admin.sessao, "GET", "/api/admin/seguranca?antes=ontem");
+    assert.equal(invalida.statusCode, 400);
+    // Nada antes do instante mais antigo menos um segundo.
+    const antes = new Date(Date.parse(todas[2]?.criadoEm ?? "") - 1000).toISOString();
+    const vazia = await pedir(admin.sessao, "GET", `/api/admin/seguranca?antes=${antes}`);
+    assert.equal(vazia.json<PaginaAcessosNegadosDto>().linhas.length, 0);
   });
 });

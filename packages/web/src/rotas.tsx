@@ -7,6 +7,7 @@ import { Admin } from "./paginas/admin/Admin";
 import { AssistirGravacao } from "./paginas/AssistirGravacao";
 import { AdminGravacoes } from "./paginas/admin/AdminGravacoes";
 import { AdminPartidas } from "./paginas/admin/AdminPartidas";
+import { AdminSeguranca } from "./paginas/admin/AdminSeguranca";
 import { AdminUsuarios } from "./paginas/admin/AdminUsuarios";
 import { Conta } from "./paginas/Conta";
 import { Convite } from "./paginas/Convite";
@@ -46,6 +47,7 @@ export const roteador = createBrowserRouter([
                   { path: "usuarios", element: <AdminUsuarios /> },
                   { path: "partidas", element: <AdminPartidas /> },
                   { path: "gravacoes", element: <AdminGravacoes /> },
+                  { path: "seguranca", element: <AdminSeguranca /> },
                 ],
               },
             ],

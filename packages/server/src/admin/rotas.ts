@@ -14,12 +14,15 @@ import {
 import type { FastifyInstance, FastifyReply } from "fastify";
 import { z } from "zod";
 import { auditar } from "../auditoria.js";
+import { FORMATO_CURSOR, listarAcessosNegados } from "../auditoriaSeguranca.js";
 import { ErroDeConta, gerarLinkSenhaPorId } from "../auth/contas.js";
 import { exigirAdmin, exigirSessao, sessaoDa } from "../auth/plugin.js";
 import { responderEntradaInvalida, responderErro } from "../erros.js";
 import {
   apagarGravacaoPeloAdmin,
   ErroDeGravacao,
+  listarAcessosDaGravacao,
+  listarAcessosDeTodasAsGravacoes,
   listarTodasAsGravacoes,
 } from "../gravacoes/gravacoes.js";
 import { listarLogDoUsuario } from "../logUsuarios.js";
@@ -53,6 +56,10 @@ const LIMITE_ESCRITA = { max: 60, timeWindow: "1 minute" };
 const ParametroUsuario = z.object({ id: esquemaIdUsuario });
 const ParametroPartida = z.object({ id: esquemaIdPartida });
 const ParametroGravacao = z.object({ id: esquemaIdGravacao });
+// Cursor das listas da aba Segurança: o `proximo` da página anterior.
+const ConsultaSeguranca = z.object({
+  antes: z.string().regex(FORMATO_CURSOR, "instante inválido").optional(),
+});
 
 async function responder(
   resposta: FastifyReply,
@@ -272,6 +279,12 @@ export async function rotasDeAdmin(app: FastifyInstance): Promise<void> {
     responder(resposta, () => listarTodasAsGravacoes()),
   );
 
+  app.get("/gravacoes/:id/acessos", leitura, async (requisicao, resposta) => {
+    const params = ParametroGravacao.safeParse(requisicao.params);
+    if (!params.success) return inexistente(resposta, "GRAVACAO");
+    return responder(resposta, () => listarAcessosDaGravacao(params.data.id));
+  });
+
   app.delete("/gravacoes/:id", escrita, async (requisicao, resposta) => {
     const params = ParametroGravacao.safeParse(requisicao.params);
     if (!params.success) return inexistente(resposta, "GRAVACAO");
@@ -280,5 +293,21 @@ export async function rotasDeAdmin(app: FastifyInstance): Promise<void> {
       await apagarGravacaoPeloAdmin(params.data.id);
       auditar(requisicao.log, "gravacao_apagada", { adminId, gravacaoId: params.data.id });
     });
+  });
+
+  // ---- Segurança ----
+
+  // Acessos negados (auditoria_seguranca), em páginas do mais recente ao mais antigo.
+  app.get("/seguranca", leitura, async (requisicao, resposta) => {
+    const consulta = ConsultaSeguranca.safeParse(requisicao.query);
+    if (!consulta.success) return responderEntradaInvalida(resposta, consulta.error);
+    return responder(resposta, () => listarAcessosNegados(consulta.data.antes));
+  });
+
+  // Acessos a todas as gravações pelo link público, nas mesmas páginas.
+  app.get("/seguranca/gravacoes", leitura, async (requisicao, resposta) => {
+    const consulta = ConsultaSeguranca.safeParse(requisicao.query);
+    if (!consulta.success) return responderEntradaInvalida(resposta, consulta.error);
+    return responder(resposta, () => listarAcessosDeTodasAsGravacoes(consulta.data.antes));
   });
 }

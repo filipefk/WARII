@@ -74,3 +74,29 @@ export interface LogUsuarioDto {
   adversarios: { nome: string; robo: boolean }[];
   ip: string | null;
 }
+
+// Acessos negados (GET /api/admin/seguranca?antes=<iso>), do mais recente ao mais antigo:
+// respostas 401/403/429 da API (canal http) e recusas de conexão e de sessão do socket.
+export type CanalAcessoNegado = "http" | "socket";
+
+export interface AcessoNegadoDto {
+  id: string;
+  canal: CanalAcessoNegado;
+  // Status HTTP; nulo no socket.
+  status: number | null;
+  codigo: string;
+  usuario: { id: string | null; nome: string } | null;
+  ip: string | null;
+  metodo: string | null;
+  // Caminho da requisição ou, no socket, o nome do evento.
+  caminho: string | null;
+  userAgent: string | null;
+  detalhes: string | null;
+  criadoEm: string;
+}
+
+export interface PaginaAcessosNegadosDto {
+  linhas: AcessoNegadoDto[];
+  // Valor de `antes` para a próxima página; nulo quando acabou.
+  proximo: string | null;
+}

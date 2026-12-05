@@ -287,3 +287,58 @@ export const gravacoes = pgTable(
       .where(sql`${tabela.seqFim} is null`),
   ],
 );
+
+// Quem assistiu cada gravação pelo link público (gravacoes/gravacoes.ts): um registro por IP a cada
+// JANELA_ACESSO_GRAVACAO (o mesmo IP dentro da janela não grava de novo). Vai junto com a gravação.
+export const acessosGravacoes = pgTable(
+  "acessos_gravacoes",
+  {
+    id: uuid("id")
+      .primaryKey()
+      .default(sql`gen_random_uuid()`),
+    gravacaoId: uuid("gravacao_id")
+      .notNull()
+      .references(() => gravacoes.id, { onDelete: "cascade" }),
+    ip: text("ip").notNull(),
+    criadoEm: instante("criado_em").notNull().defaultNow(),
+  },
+  (tabela) => [
+    index("acessos_gravacoes_gravacao_ip_criado_idx").on(
+      tabela.gravacaoId,
+      tabela.ip,
+      tabela.criadoEm,
+    ),
+  ],
+);
+
+export const CANAIS_AUDITORIA = ["http", "socket"] as const;
+export type CanalAuditoria = (typeof CANAIS_AUDITORIA)[number];
+
+// Acessos negados (auditoriaSeguranca.ts): respostas 401/403/429 da API e recusas de conexão e de
+// sessão do socket. Só de leitura para o administrador (/admin/seguranca); nada apaga as linhas.
+// O nome do usuário fica copiado: a linha continua legível se a conta for apagada.
+export const auditoriaSeguranca = pgTable(
+  "auditoria_seguranca",
+  {
+    id: uuid("id")
+      .primaryKey()
+      .default(sql`gen_random_uuid()`),
+    canal: text("canal", { enum: CANAIS_AUDITORIA }).notNull(),
+    // Status HTTP (401, 403 ou 429); nulo no socket.
+    status: integer("status"),
+    codigo: text("codigo").notNull(),
+    usuarioId: uuid("usuario_id").references(() => usuarios.id, { onDelete: "set null" }),
+    usuarioNome: text("usuario_nome"),
+    ip: text("ip"),
+    metodo: text("metodo"),
+    // Caminho da requisição (sem a query string) ou, no socket, o nome do evento.
+    caminho: text("caminho"),
+    userAgent: text("user_agent"),
+    detalhes: text("detalhes"),
+    criadoEm: instante("criado_em").notNull().defaultNow(),
+  },
+  (tabela) => [
+    index("auditoria_seguranca_criado_idx").on(tabela.criadoEm),
+    check("auditoria_seguranca_canal_check", sql`${tabela.canal} in ('http', 'socket')`),
+  ],
+);

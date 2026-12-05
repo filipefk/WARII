@@ -17,6 +17,8 @@ import {
   visaoDoJogador,
 } from "@warii/engine";
 import {
+  type AcessoGravacaoAdminDto,
+  type AcessoGravacaoDto,
   type Confirmacao,
   type Escolha,
   type GravacaoAdminDto,
@@ -219,6 +221,20 @@ describe("servidor de partida (Socket.IO)", { skip: motivoSemBanco, concurrency:
 
     await requisitar(app, { metodo: "POST", url: "/api/auth/logout", sessao, ip: ipNovo() });
     assert.equal(await conectar(cliente(sessao)), "NAO_AUTENTICADO");
+
+    // Auditoria de segurança: as recusas com cookie ou de origem (sem cookie não conta).
+    const { rows } = await pool.query<{ canal: string; codigo: string; caminho: string }>(
+      "SELECT canal, codigo, caminho FROM auditoria_seguranca ORDER BY criado_em",
+    );
+    assert.deepEqual(
+      rows.map((r) => [r.canal, r.codigo, r.caminho]),
+      [
+        ["socket", "NAO_AUTENTICADO", "conexão"],
+        ["socket", "ORIGEM_RECUSADA", "conexão"],
+        ["socket", "ORIGEM_RECUSADA", "conexão"],
+        ["socket", "NAO_AUTENTICADO", "conexão"],
+      ],
+    );
   });
 
   test("entrar: só participantes, cada um com a sua visão", async () => {
@@ -780,13 +796,48 @@ describe("servidor de partida (Socket.IO)", { skip: motivoSemBanco, concurrency:
       reproducao.quadros.some((q) => q.eventos.some((e) => e.tipo === "distribuidorSorteado")),
     );
 
+    // Acessos pelo link: o mesmo IP conta uma vez a cada 5 h (a reprodução acima foi de outro IP).
+    const gravacaoId = obter(fechada, "gravação").id;
+    const ipFixo = ipNovo();
+    const assistir = () => requisitar(app, { url: `/api/gravacoes/${gravacaoId}`, ip: ipFixo });
+    assert.equal((await assistir()).statusCode, 200);
+    assert.equal((await assistir()).statusCode, 200);
+    await pool.query(
+      "UPDATE acessos_gravacoes SET criado_em = criado_em - interval '6 hours' WHERE ip = $1",
+      [ipFixo],
+    );
+    assert.equal((await assistir()).statusCode, 200);
+    // A imagem de prévia (robôs das redes) não conta.
+    assert.equal((await imagem(gravacaoId)).statusCode, 200);
+
     // Administrador: vê todas as gravações e apaga; o link deixa de valer.
     const adminPede = (metodo: "GET" | "DELETE", caminho: string) =>
       requisitar(app, { metodo, url: caminho, sessao: anfitriao.sessao, ip: ipNovo() });
     const todas = (await adminPede("GET", "/api/admin/gravacoes")).json<GravacaoAdminDto[]>();
     assert.deepEqual(
-      todas.map((g) => [g.id, g.partida.id, g.gravador.id]),
-      [[fechada?.id, partidaId, anfitriao.id]],
+      todas.map((g) => [g.id, g.partida.id, g.gravador.id, g.acessos]),
+      [[fechada?.id, partidaId, anfitriao.id, 3]],
+    );
+    const acessos = (await adminPede("GET", `/api/admin/gravacoes/${gravacaoId}/acessos`)).json<
+      AcessoGravacaoDto[]
+    >();
+    assert.equal(acessos.filter((a) => a.ip === ipFixo).length, 2);
+    assert.equal(acessos.length, 3);
+    // Aba Segurança: os acessos de todas as gravações, com a partida e quem gravou.
+    const pagina = (await adminPede("GET", "/api/admin/seguranca/gravacoes")).json<{
+      linhas: AcessoGravacaoAdminDto[];
+      proximo: string | null;
+    }>();
+    assert.equal(pagina.proximo, null);
+    assert.equal(pagina.linhas.length, 3);
+    assert.deepEqual(
+      pagina.linhas.map((a) => [a.gravacao.id, a.partida.id, a.gravador.id]),
+      Array.from({ length: 3 }, () => [gravacaoId, partidaId, anfitriao.id]),
+    );
+    assert.ok(pagina.linhas[0]?.gravacao.url.endsWith(`/tabuleiro/${gravacaoId}`));
+    assert.deepEqual(
+      pagina.linhas.map((a) => a.criadoEm),
+      acessos.map((a) => a.criadoEm),
     );
     const semAdmin = await requisitar(app, {
       url: "/api/admin/gravacoes",
