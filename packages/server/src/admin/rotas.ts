@@ -25,7 +25,7 @@ import {
   listarAcessosDeTodasAsGravacoes,
   listarTodasAsGravacoes,
 } from "../gravacoes/gravacoes.js";
-import { listarLogDoUsuario } from "../logUsuarios.js";
+import { listarLogDeTodos, listarLogDoUsuario } from "../logUsuarios.js";
 import {
   decodificarAvatar,
   ErroDeAvatar,
@@ -302,6 +302,13 @@ export async function rotasDeAdmin(app: FastifyInstance): Promise<void> {
     const consulta = ConsultaSeguranca.safeParse(requisicao.query);
     if (!consulta.success) return responderEntradaInvalida(resposta, consulta.error);
     return responder(resposta, () => listarAcessosNegados(consulta.data.antes));
+  });
+
+  // Log de todos os jogadores (entradas, partidas criadas e jogadas), nas mesmas páginas.
+  app.get("/seguranca/usuarios", leitura, async (requisicao, resposta) => {
+    const consulta = ConsultaSeguranca.safeParse(requisicao.query);
+    if (!consulta.success) return responderEntradaInvalida(resposta, consulta.error);
+    return responder(resposta, () => listarLogDeTodos(consulta.data.antes));
   });
 
   // Acessos a todas as gravações pelo link público, nas mesmas páginas.

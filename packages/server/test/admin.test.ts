@@ -10,6 +10,7 @@ import type {
   LinkSenhaDto,
   LogUsuarioDto,
   PaginaAcessosNegadosDto,
+  PaginaLogUsuariosDto,
   PartidaAdminDto,
   PartidaLobbyDto,
   UsuarioAdminDto,
@@ -483,6 +484,26 @@ describe("rotas /api/admin", { skip: motivoSemBanco, concurrency: false }, () =>
     const [linha] = await acessosNegados();
     assert.equal(linha?.codigo, "ORIGEM_RECUSADA");
     assert.equal(linha?.metodo, "POST");
+  });
+
+  test("segurança: log de todos os jogadores, com o nome de cada um", async () => {
+    const outro = await criarContaAtiva(app, "outro@teste.local", "Outro");
+    await partidaComRobos(false);
+    const r = await pedir(admin.sessao, "GET", "/api/admin/seguranca/usuarios");
+    assert.equal(r.statusCode, 200, r.body);
+    const { linhas, proximo } = r.json<PaginaLogUsuariosDto>();
+    assert.equal(proximo, null);
+    assert.deepEqual(
+      linhas.map((l) => [l.usuario.nome, l.tipo]),
+      [
+        ["Chefe", "partida_criada"],
+        ["Outro", "login"],
+        ["Chefe", "login"],
+      ],
+    );
+    assert.equal(linhas[1]?.usuario.id, outro.id);
+    const invalida = await pedir(admin.sessao, "GET", "/api/admin/seguranca/usuarios?antes=x");
+    assert.equal(invalida.statusCode, 400);
   });
 
   test("segurança: cursor por instante e consulta inválida", async () => {

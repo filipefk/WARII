@@ -8,6 +8,7 @@ import type {
   LogUsuarioDto,
   PaginaAcessosGravacoesDto,
   PaginaAcessosNegadosDto,
+  PaginaLogUsuariosDto,
   PartidaAdminDto,
   UsuarioAdminDto,
 } from "@warii/shared";
@@ -46,6 +47,13 @@ export const apiAdmin = {
     requisitar<PaginaAcessosNegadosDto>(
       "GET",
       antes ? `/admin/seguranca?antes=${encodeURIComponent(antes)}` : "/admin/seguranca",
+    ),
+  listarLogDosUsuarios: (antes?: string) =>
+    requisitar<PaginaLogUsuariosDto>(
+      "GET",
+      antes
+        ? `/admin/seguranca/usuarios?antes=${encodeURIComponent(antes)}`
+        : "/admin/seguranca/usuarios",
     ),
   listarAcessosAsGravacoes: (antes?: string) =>
     requisitar<PaginaAcessosGravacoesDto>(

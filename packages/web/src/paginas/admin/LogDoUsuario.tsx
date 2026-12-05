@@ -18,13 +18,14 @@ const NOMES: Record<TipoLogUsuario, string> = {
   partida_iniciada: "Partidas jogadas",
 };
 
-const ROTULO: Record<TipoLogUsuario, string> = {
+// Também usados na lista de todos os jogadores da aba Segurança.
+export const ROTULO_LOG: Record<TipoLogUsuario, string> = {
   login: "entrou",
   partida_criada: "criou partida",
   partida_iniciada: "jogou",
 };
 
-function descrever(linha: LogUsuarioDto): string {
+export function descreverLog(linha: LogUsuarioDto): string {
   if (linha.tipo === "login") return linha.ip ? `IP ${linha.ip}` : "";
   const nome = linha.partida?.nome ?? "";
   const apagada = linha.partida?.id === null ? " (apagada)" : "";
@@ -39,8 +40,8 @@ function LinhaLog({ linha }: { linha: LogUsuarioDto }) {
       <span className="dica w-32 shrink-0 tabular-nums">
         {formatoData.format(new Date(linha.criadoEm))}
       </span>
-      <span className="tag">{ROTULO[linha.tipo]}</span>
-      <span className={linha.tipo === "login" ? "text-muted" : ""}>{descrever(linha)}</span>
+      <span className="tag">{ROTULO_LOG[linha.tipo]}</span>
+      <span className={linha.tipo === "login" ? "text-muted" : ""}>{descreverLog(linha)}</span>
     </li>
   );
 }

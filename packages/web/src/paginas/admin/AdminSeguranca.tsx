@@ -1,18 +1,20 @@
 // Aba Segurança: acessos negados (respostas 401/403/429 da API e recusas de conexão e de sessão do
-// socket) e acessos às gravações pelo link público (um por IP a cada 5 h), do mais recente ao mais
-// antigo, em páginas ("Carregar mais").
-import type { AcessoGravacaoAdminDto, AcessoNegadoDto } from "@warii/shared";
+// socket), log de todos os jogadores (entradas, partidas criadas e jogadas) e acessos às gravações
+// pelo link público (um por IP a cada 5 h), do mais recente ao mais antigo, em páginas ("Carregar mais").
+import type { AcessoGravacaoAdminDto, AcessoNegadoDto, LogUsuarioAdminDto } from "@warii/shared";
 import { type ComponentType, useCallback, useEffect, useState } from "react";
 import { apiAdmin } from "../../api/admin";
 import { mensagemDoErro } from "../../api/cliente";
 import { Aviso, Botao, Carregando, Cartao } from "../../componentes/basicos";
 import { Abas } from "../../componentes/Modal";
 import { formatoData } from "./Admin";
+import { descreverLog, ROTULO_LOG } from "./LogDoUsuario";
 
-type Lista = "negados" | "gravacoes";
+type Lista = "negados" | "usuarios" | "gravacoes";
 
 const ABAS: { id: Lista; rotulo: string }[] = [
   { id: "negados", rotulo: "Acessos negados" },
+  { id: "usuarios", rotulo: "Log dos usuários" },
   { id: "gravacoes", rotulo: "Acessos às gravações" },
 ];
 
@@ -167,6 +169,32 @@ function LinhaGravacao({ acesso }: { acesso: AcessoGravacaoAdminDto }) {
   );
 }
 
+function LinhaLogUsuario({ acesso: linha }: { acesso: LogUsuarioAdminDto }) {
+  return (
+    <tr>
+      {data(linha.criadoEm)}
+      <td className={celula}>{linha.usuario.nome}</td>
+      <td className={`${celula} whitespace-nowrap`}>{ROTULO_LOG[linha.tipo]}</td>
+      <td className={linha.tipo === "login" ? `${celula} text-muted` : celula}>
+        {descreverLog(linha)}
+      </td>
+    </tr>
+  );
+}
+
+function LogDosUsuarios() {
+  const estado = usePaginas(apiAdmin.listarLogDosUsuarios);
+  return (
+    <TabelaEmPaginas
+      estado={estado}
+      dica="Entradas no jogo (login ou link de senha, com o IP), partidas criadas e partidas jogadas, de todos os jogadores. Para ver um jogador só, use “Ver log” na aba Usuários."
+      vazia="Nada registrado."
+      colunas={["Data", "Jogador", "Registro", "Detalhes"]}
+      Linha={LinhaLogUsuario}
+    />
+  );
+}
+
 function AcessosNegados() {
   const estado = usePaginas(apiAdmin.listarAcessosNegados);
   return (
@@ -200,7 +228,9 @@ export function AdminSeguranca() {
       <div className="mb-espaco-5">
         <Abas abas={ABAS} ativa={lista} onEscolher={setLista} />
       </div>
-      {lista === "negados" ? <AcessosNegados /> : <AcessosAsGravacoes />}
+      {lista === "negados" && <AcessosNegados />}
+      {lista === "usuarios" && <LogDosUsuarios />}
+      {lista === "gravacoes" && <AcessosAsGravacoes />}
     </Cartao>
   );
 }

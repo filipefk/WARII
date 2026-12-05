@@ -1,8 +1,14 @@
 // Log simples por jogador (tabela log_usuarios), visto pelo administrador em /admin/log: entradas
 // (cada sessão criada), partidas criadas e partidas jogadas (ao iniciar, com os adversários).
 // As linhas são gravadas na mesma transação da operação que as gera.
-import type { LogUsuarioDto } from "@warii/shared";
+import type { LogUsuarioDto, PaginaLogUsuariosDto } from "@warii/shared";
 import { and, desc, eq, inArray } from "drizzle-orm";
+import {
+  antesDoCursor,
+  LINHAS_POR_PAGINA_SEGURANCA,
+  paginar,
+  textoDoCursor,
+} from "./auditoriaSeguranca.js";
 import { db, type Executor } from "./db/index.js";
 import { logUsuarios, nomeNaPartida, participantes, usuarios } from "./db/schema.js";
 
@@ -59,6 +65,17 @@ export async function registrarPartidaIniciada(
   if (linhas.length > 0) await executor.insert(logUsuarios).values(linhas);
 }
 
+type LinhaLog = typeof logUsuarios.$inferSelect;
+
+const paraDto = (l: LinhaLog): LogUsuarioDto => ({
+  id: l.id,
+  tipo: l.tipo,
+  criadoEm: l.criadoEm.toISOString(),
+  partida: l.partidaNome === null ? null : { id: l.partidaId, nome: l.partidaNome },
+  adversarios: l.adversarios ?? [],
+  ip: l.ip,
+});
+
 export async function listarLogDoUsuario(usuarioId: string): Promise<LogUsuarioDto[]> {
   const linhas = await db
     .select()
@@ -66,12 +83,29 @@ export async function listarLogDoUsuario(usuarioId: string): Promise<LogUsuarioD
     .where(eq(logUsuarios.usuarioId, usuarioId))
     .orderBy(desc(logUsuarios.criadoEm))
     .limit(LIMITE_LOG_USUARIO);
-  return linhas.map((l) => ({
-    id: l.id,
-    tipo: l.tipo,
-    criadoEm: l.criadoEm.toISOString(),
-    partida: l.partidaNome === null ? null : { id: l.partidaId, nome: l.partidaNome },
-    adversarios: l.adversarios ?? [],
-    ip: l.ip,
-  }));
+  return linhas.map(paraDto);
+}
+
+// Log de todos os jogadores (aba Segurança), em páginas do mais recente ao mais antigo, antes do
+// instante `antes` (o `proximo` da página anterior).
+export async function listarLogDeTodos(antes?: string): Promise<PaginaLogUsuariosDto> {
+  const linhas = await db
+    .select({
+      linha: logUsuarios,
+      nome: usuarios.nome,
+      cursor: textoDoCursor(logUsuarios.criadoEm),
+    })
+    .from(logUsuarios)
+    .innerJoin(usuarios, eq(usuarios.id, logUsuarios.usuarioId))
+    .where(antesDoCursor(logUsuarios.criadoEm, antes))
+    .orderBy(desc(logUsuarios.criadoEm))
+    .limit(LINHAS_POR_PAGINA_SEGURANCA + 1);
+  const { pagina, proximo } = paginar(linhas);
+  return {
+    linhas: pagina.map((l) => ({
+      ...paraDto(l.linha),
+      usuario: { id: l.linha.usuarioId, nome: l.nome },
+    })),
+    proximo,
+  };
 }

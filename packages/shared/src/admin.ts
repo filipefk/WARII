@@ -75,6 +75,18 @@ export interface LogUsuarioDto {
   ip: string | null;
 }
 
+// Log de todos os jogadores (GET /api/admin/seguranca/usuarios?antes=<iso>, aba Segurança), do
+// mais recente ao mais antigo, em páginas como os acessos negados.
+export interface LogUsuarioAdminDto extends LogUsuarioDto {
+  usuario: { id: string; nome: string };
+}
+
+export interface PaginaLogUsuariosDto {
+  linhas: LogUsuarioAdminDto[];
+  // Valor de `antes` para a próxima página; nulo quando acabou.
+  proximo: string | null;
+}
+
 // Acessos negados (GET /api/admin/seguranca?antes=<iso>), do mais recente ao mais antigo:
 // respostas 401/403/429 da API (canal http) e recusas de conexão e de sessão do socket.
 export type CanalAcessoNegado = "http" | "socket";
