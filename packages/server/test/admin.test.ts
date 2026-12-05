@@ -440,7 +440,7 @@ describe("rotas /api/admin", { skip: motivoSemBanco, concurrency: false }, () =>
     assert.equal(linha.caminho, "/api/admin/usuarios");
   });
 
-  test("segurança: login errado guarda o e-mail mascarado, nunca a senha", async () => {
+  test("segurança: login errado guarda o e-mail digitado, nunca a senha", async () => {
     const r = await requisitar(app, {
       metodo: "POST",
       url: "/api/auth/login",
@@ -452,7 +452,7 @@ describe("rotas /api/admin", { skip: motivoSemBanco, concurrency: false }, () =>
     assert.ok(linha);
     assert.equal(linha.codigo, "CREDENCIAIS_INVALIDAS");
     assert.equal(linha.usuario, null);
-    assert.match(linha.detalhes ?? "", /f\*\*\*@teste\.local/);
+    assert.match(linha.detalhes ?? "", /e-mail: fulano@teste\.local/);
     assert.doesNotMatch(JSON.stringify(linha), /senha-errada/);
   });
 

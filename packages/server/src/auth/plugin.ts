@@ -3,7 +3,7 @@
 import cookie from "@fastify/cookie";
 import rateLimit from "@fastify/rate-limit";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
-import { auditar, mascararEmail } from "../auditoria.js";
+import { auditar } from "../auditoria.js";
 import { registrarAcessoNegado } from "../auditoriaSeguranca.js";
 import { config } from "../config.js";
 import { responderErro } from "../erros.js";
@@ -110,11 +110,12 @@ function erroDaResposta(payload: unknown): { codigo?: string; mensagem?: string 
   }
 }
 
-// E-mail mascarado da tentativa de login (o resto do corpo nunca vai para a auditoria).
+// E-mail digitado na tentativa de login, por extenso (a tabela só é lida pelo administrador; o log
+// do container continua com ele mascarado). O resto do corpo nunca vai para a auditoria.
 function emailDoLogin(requisicao: FastifyRequest): string | undefined {
   const corpo = requisicao.body;
   if (typeof corpo !== "object" || corpo === null || !("email" in corpo)) return undefined;
-  return typeof corpo.email === "string" ? mascararEmail(corpo.email) : undefined;
+  return typeof corpo.email === "string" ? corpo.email.trim() : undefined;
 }
 
 // Toda resposta 401/403/429 da API vira uma linha de auditoria_seguranca, como o middleware de
