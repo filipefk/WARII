@@ -75,6 +75,29 @@ function duracaoDoQuadro(eventos: readonly Evento[]): number {
   return INTERVALO_MS;
 }
 
+type Quadro = ReproducaoDto["quadros"][number];
+const tem = (q: Quadro | undefined, tipo: Evento["tipo"]) =>
+  q?.eventos.some((e) => e.tipo === tipo) ?? false;
+const fechaRodada = (q: Quadro | undefined) =>
+  tem(q, "empateNoSorteio") || tem(q, "distribuidorSorteado");
+const soDado = (q: Quadro | undefined) => tem(q, "dadoDoDistribuidor") && !fechaRodada(q);
+
+// Paradas da reprodução (valores de `indice`): uma por jogada, menos no sorteio do distribuidor,
+// em que os dados de uma rodada (a primeira ou um desempate) caem todos juntos — a parada fica na
+// jogada que fecha a rodada (empate ou distribuidor sorteado).
+function paradasDaReproducao(quadros: readonly Quadro[]): number[] {
+  const paradas = [0];
+  let i = 0;
+  while (i < quadros.length) {
+    let j = i;
+    while (j < quadros.length && soDado(quadros[j])) j++;
+    if (j < quadros.length && (j === i || fechaRodada(quadros[j]))) j++;
+    paradas.push(j);
+    i = j;
+  }
+  return paradas;
+}
+
 function montarMesaDaGravacao(reproducao: ReproducaoDto, visao: VisaoPartida): Mesa {
   const nomes = new Map(reproducao.participantes.map((p) => [p.id, p.nome]));
   const robos = new Set(reproducao.participantes.filter((p) => p.robo).map((p) => p.id));
@@ -91,6 +114,8 @@ function montarMesaDaGravacao(reproducao: ReproducaoDto, visao: VisaoPartida): M
 
 interface PropsDosControles {
   indice: number;
+  anterior: number;
+  proxima: number;
   total: number;
   ultimo: boolean;
   rodando: boolean;
@@ -104,6 +129,8 @@ interface PropsDosControles {
 // cartas usadas ficam sobre o mapa e deixam os cliques passarem: os controles seguem usáveis.
 function ControlesDaReproducao({
   indice,
+  anterior,
+  proxima,
   total,
   ultimo,
   rodando,
@@ -128,7 +155,7 @@ function ControlesDaReproducao({
           aria-label="Jogada anterior"
           title="Jogada anterior (←)"
           disabled={indice === 0}
-          onClick={() => onIr(indice - 1)}
+          onClick={() => onIr(anterior)}
         >
           ◀
         </Botao>
@@ -139,7 +166,7 @@ function ControlesDaReproducao({
           aria-label="Próxima jogada"
           title="Próxima jogada (→)"
           disabled={ultimo}
-          onClick={() => onIr(indice + 1)}
+          onClick={() => onIr(proxima)}
         >
           ▶
         </Botao>
@@ -196,6 +223,9 @@ export function TocadorDeGravacao({
     [quadros, inicial, indice],
   );
   const ultimo = indice >= total;
+  const paradas = useMemo(() => paradasDaReproducao(quadros), [quadros]);
+  const proxima = paradas.find((p) => p > indice) ?? total;
+  const anterior = paradas.findLast((p) => p < indice) ?? 0;
 
   // Avança sozinho enquanto toca; para na última jogada.
   const rodando = tocando && !ultimo;
@@ -205,9 +235,9 @@ export function TocadorDeGravacao({
   const espera = raiva ? DURACAO_RAIVA_MS + 200 : duracao / velocidade;
   useEffect(() => {
     if (!rodando) return undefined;
-    const id = window.setTimeout(() => setIndice(Math.min(total, indice + 1)), espera);
+    const id = window.setTimeout(() => setIndice(proxima), espera);
     return () => window.clearTimeout(id);
-  }, [rodando, indice, espera, total]);
+  }, [rodando, espera, proxima]);
 
   const irPara = (i: number) => {
     const destino = Math.max(0, Math.min(total, i));
@@ -224,9 +254,9 @@ export function TocadorDeGravacao({
   };
 
   // Espaço: tocar/pausar; setas: uma jogada (fora dos campos, que usam as teclas).
-  const teclas = useRef({ alternar, irPara, indice });
+  const teclas = useRef({ alternar, irPara, anterior, proxima });
   useEffect(() => {
-    teclas.current = { alternar, irPara, indice };
+    teclas.current = { alternar, irPara, anterior, proxima };
   });
   useEffect(() => {
     const aoTeclar = (e: KeyboardEvent) => {
@@ -238,10 +268,10 @@ export function TocadorDeGravacao({
         t.alternar();
       } else if (e.key === "ArrowRight") {
         setTocando(false);
-        t.irPara(t.indice + 1);
+        t.irPara(t.proxima);
       } else if (e.key === "ArrowLeft") {
         setTocando(false);
-        t.irPara(t.indice - 1);
+        t.irPara(t.anterior);
       }
     };
     window.addEventListener("keydown", aoTeclar);
@@ -280,6 +310,8 @@ export function TocadorDeGravacao({
   const fim = visao.fase === "FIM";
   const controles: PropsDosControles = {
     indice,
+    anterior,
+    proxima,
     total,
     ultimo,
     rodando,

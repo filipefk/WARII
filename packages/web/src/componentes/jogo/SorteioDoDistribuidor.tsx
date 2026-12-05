@@ -2,13 +2,13 @@
 // jogador joga o seu dado, na cor do seu exército, quando quiser; o dado sai da base aérea dele
 // (o lugar dele à mesa) e cai num ponto ao acaso de uma área perto do centro (o mesmo para toda a
 // mesa: sai de um hash da rodada e do jogador). O botão de jogar fica embaixo, no centro do
-// tabuleiro, no mesmo lugar para todos. Empate no maior valor: os empatados jogam de novo (o dado
+// tabuleiro, no mesmo lugar para todos. Sem legenda de nome nos dados: a cor diz de quem é. Empate no maior valor: os empatados jogam de novo (o dado
 // do empate fica na mesa até cada um jogar o novo, quando volta para a base) e os outros, que
 // perderam, assistem com o dado esmaecido. Terminado o sorteio, os dados ficam mais
 // ESPERA_APOS_SORTEIO_MS na mesa, com o vencedor destacado, e somem.
 import type { JogadorId, VisaoPartida } from "@warii/engine";
 import { ESPERA_APOS_SORTEIO_MS } from "@warii/shared";
-import { type CSSProperties, useEffect, useState } from "react";
+import { type CSSProperties, type ReactElement, useEffect, useState } from "react";
 import type { Mesa } from "../../jogo/mesa";
 import type { JogoRecebido } from "../../stores/partidas";
 import { Dado } from "../tabuleiro/Dado";
@@ -198,10 +198,8 @@ export function DadosDoSorteio({
         {legenda}
       </div>
       {dados.flatMap(({ j, base, pouso, valor, chave, estado, novo, recolhido }) => {
-        const meu = j.id === visao.voce;
-        // Quem ainda não jogou fica no centro da área; o dado jogado, no ponto sorteado.
-        const { ponto, giro } =
-          estado === "aguardando" ? { ponto: pouso, giro: 0 } : pousoAleatorio(chave, pouso);
+        // Quem ainda não jogou não tem nada na mesa; o dado jogado fica no ponto sorteado.
+        const { ponto, giro } = pousoAleatorio(chave, pouso);
         const posicao: CSSProperties = {
           left: ponto[0] - LADO / 2,
           top: ponto[1] - LADO / 2,
@@ -210,53 +208,38 @@ export function DadosDoSorteio({
         const caminho = caminhoAteABase(base, ponto, giro);
         const esmaecido = estado === "fora" || (estado === "empatado" && desempateEmCurso);
         const destaque = estado === "vencedor" || (estado === "empatado" && desempateEmCurso);
-        const pecas = [
-          <div
-            key={j.id}
-            className="absolute flex flex-col items-center gap-espaco-1"
-            style={posicao}
-          >
-            {estado === "aguardando" ? (
-              // Só guarda o lugar do dado, para o nome não mudar de altura quando ele cair.
-              <span aria-hidden="true" style={{ width: LADO, height: LADO }} />
-            ) : (
-              <div
-                key={chave}
-                className={`rounded-raio-lg ${novo ? "dado-lancado" : ""} ${
-                  destaque ? "dado-destaque" : ""
-                }`}
-                style={caminho}
-              >
-                {/* A opacidade fica dentro do elemento animado (a animação, fill both, fixaria
-                    1 nele) e fora da borda de destaque, que segue forte. */}
+        const pecas: ReactElement[] =
+          estado === "aguardando"
+            ? []
+            : [
                 <div
-                  className="transition-opacity duration-700"
-                  style={{ opacity: esmaecido ? "var(--opacidade-dado-fora)" : 1 }}
+                  key={`d:${chave}`}
+                  className={`absolute rounded-raio-lg ${novo ? "dado-lancado" : ""} ${
+                    destaque ? "dado-destaque" : ""
+                  }`}
+                  style={{ ...posicao, ...caminho }}
                 >
-                  <Dado
-                    tipo="defesa"
-                    cor={j.cor}
-                    valor={valor ?? 1}
-                    tamanho={LADO}
-                    rolando={novo}
-                  />
-                </div>
-              </div>
-            )}
-            <span
-              className={`whitespace-nowrap rounded-raio-sm bg-panel/90 px-espaco-2 text-dica ${
-                estado === "vencedor" ? "font-bold text-accent" : "text-text"
-              }`}
-            >
-              {meu ? "Você" : mesa.nome(j.id)}
-            </span>
-          </div>,
-        ];
+                  {/* A opacidade fica dentro do elemento animado (a animação, fill both, fixaria
+                      1 nele) e fora da borda de destaque, que segue forte. */}
+                  <div
+                    className="transition-opacity duration-700"
+                    style={{ opacity: esmaecido ? "var(--opacidade-dado-fora)" : 1 }}
+                  >
+                    <Dado
+                      tipo="defesa"
+                      cor={j.cor}
+                      valor={valor ?? 1}
+                      tamanho={LADO}
+                      rolando={novo}
+                    />
+                  </div>
+                </div>,
+              ];
         if (recolhido) {
           const volta = pousoAleatorio(recolhido.chave, pouso);
           pecas.push(
             <div
-              key={recolhido.chave}
+              key={`r:${recolhido.chave}`}
               aria-hidden="true"
               className="dado-recolhido pointer-events-none absolute"
               style={{
