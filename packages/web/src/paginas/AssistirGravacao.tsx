@@ -1,8 +1,9 @@
 // Gravação de uma partida (/tabuleiro/:id), pública: qualquer pessoa com o link assiste, mesmo sem
-// conta. Carrega a geografia e a reprodução (GET /api/gravacoes/:id) e entrega ao tocador.
+// conta. Carrega a geografia e a reprodução (GET /api/gravacoes/:id) e entrega ao tocador. O
+// parâmetro `?j=N` da URL começa a reprodução na jogada N (inválido ou ausente: do começo).
 import type { ReproducaoDto } from "@warii/shared";
 import { useEffect, useState } from "react";
-import { Link, useParams } from "react-router";
+import { Link, useParams, useSearchParams } from "react-router";
 import { ErroDaApi, mensagemDoErro } from "../api/cliente";
 import { apiGravacoes } from "../api/gravacoes";
 import { Aviso, Carregando, Cartao } from "../componentes/basicos";
@@ -11,6 +12,8 @@ import { useGeografia } from "../mapa/useGeografia";
 
 export function AssistirGravacao() {
   const { id = "" } = useParams();
+  const [busca] = useSearchParams();
+  const jogadaInicial = lerJogada(busca.get("j"));
   const { geografia, erro: erroGeografia } = useGeografia();
   // Resultado do pedido, com o id a que se refere (outro id = carregando de novo).
   const [carregada, setCarregada] = useState<{
@@ -58,5 +61,17 @@ export function AssistirGravacao() {
     );
   }
   if (!reproducao || !geografia) return <Carregando texto="Carregando a gravação…" />;
-  return <TocadorDeGravacao key={reproducao.id} reproducao={reproducao} geografia={geografia} />;
+  return (
+    <TocadorDeGravacao
+      key={reproducao.id}
+      reproducao={reproducao}
+      geografia={geografia}
+      jogadaInicial={jogadaInicial}
+    />
+  );
+}
+
+function lerJogada(valor: string | null): number {
+  if (valor === null || !/^\d+$/.test(valor.trim())) return 0;
+  return Number(valor.trim());
 }

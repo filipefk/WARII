@@ -159,14 +159,17 @@ function ControlesDaReproducao({
 export function TocadorDeGravacao({
   reproducao,
   geografia,
+  jogadaInicial = 0,
 }: {
   reproducao: ReproducaoDto;
   geografia: Geografia;
+  // Jogada em que a reprodução começa (`?j=N` na URL); além do fim, a última.
+  jogadaInicial?: number;
 }) {
   const { quadros, inicial } = reproducao;
   const total = quadros.length;
   // Quantas jogadas já foram mostradas (0 = o estado de onde a gravação parte).
-  const [indice, setIndice] = useState(0);
+  const [indice, setIndice] = useState(() => Math.max(0, Math.min(total, jogadaInicial)));
   const [tocando, setTocando] = useState(true);
   const [velocidade, setVelocidade] = useState<Velocidade>(1);
   const [cartasFechadasNoSeq, setCartasFechadasNoSeq] = useState(-1);
