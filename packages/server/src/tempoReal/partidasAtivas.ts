@@ -161,7 +161,7 @@ export function aplicarLinha(
     if (estado === null || linha.usuarioId === null || ehCriacao(linha.acao)) {
       throw new Error(`ação seq ${linha.seq} sem estado anterior, sem jogador ou fora do lugar`);
     }
-    resultado = aplicarAcao(estado, linha.usuarioId, linha.acao, rng);
+    resultado = aplicarAcao(estado, linha.usuarioId, linha.acao, rng, { repeticao: true });
   }
   if (!resultado.ok) {
     throw new Error(`ação seq ${linha.seq} recusada na repetição: ${resultado.erro.codigo}`);

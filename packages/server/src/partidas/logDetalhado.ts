@@ -170,7 +170,7 @@ export function escreverLogDetalhado({
         );
         break;
       }
-      resultado = aplicarAcao(estado, linha.usuarioId, linha.acao, rng);
+      resultado = aplicarAcao(estado, linha.usuarioId, linha.acao, rng, { repeticao: true });
     }
 
     const autor = linha.usuarioId

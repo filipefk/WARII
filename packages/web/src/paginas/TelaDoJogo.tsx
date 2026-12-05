@@ -29,6 +29,7 @@ import { DadosDoSorteio, useSorteioNaTela } from "../componentes/jogo/SorteioDoD
 import { AvisoObjetivoRecebido, useObjetivoRecebido } from "../componentes/jogo/ObjetivoRecebido";
 import { Orientacao, useOrientacao } from "../componentes/jogo/Orientacao";
 import { PainelAcao, PainelDeFora } from "../componentes/jogo/PainelAcao";
+import { AvisoDaRaiva, BotaoRaiva, useRaivaNaTela } from "../componentes/jogo/Raiva";
 import { TelaDeVitoria } from "../componentes/jogo/TelaDeVitoria";
 import { Galeria } from "../componentes/guia/Galeria";
 import { GuiaDeRegras } from "../componentes/guia/GuiaDeRegras";
@@ -85,6 +86,8 @@ export function TelaDoJogo({ partidaId, lobby, presenca, jogo }: Props) {
   const combateFechadoNoSeq = useJogo((s) => s.combateFechadoNoSeq);
   const fecharCombate = useJogo((s) => s.fecharCombate);
   const souAnfitriao = useSessao((s) => s.usuario?.id === lobby.anfitriao.id);
+  // Enquanto a raiva toca (3 s), a janela de combate e os avisos saem da frente e voltam depois.
+  const raivaNaTela = useRaivaNaTela(jogo?.raiva ?? null);
 
   const visao = jogo?.visao;
   const seq = jogo?.seq;
@@ -119,6 +122,7 @@ export function TelaDoJogo({ partidaId, lobby, presenca, jogo }: Props) {
     visao,
     seq,
     etapa.tipo === "reforco" ? etapa.territorio : etapa.tipo === "aereo" ? etapa.alvo : null,
+    jogo?.seqEventos,
   );
   // Quem não age acompanha o painel de quem joga a vez (robôs não transmitem escolhas: só a
   // espera). A escolha transmitida só vale no seq em que foi feita.
@@ -201,7 +205,7 @@ export function TelaDoJogo({ partidaId, lobby, presenca, jogo }: Props) {
   const aereoEncerrado = combate?.tipo === "aereo" && combate.encerrado !== null;
   const combateFechado =
     aereoEncerrado &&
-    (souAtacante ? combateFechadoNoSeq === seq : escolha?.combateFechado === true);
+    (souAtacante ? combateFechadoNoSeq === jogo?.seqEventos : escolha?.combateFechado === true);
   const combateVisivel = combate !== null && !combateFechado;
   // Bandeja de cartas no pé do mapa: a mão de quem joga nas etapas que usam cartas ou, para quem
   // assiste, os versos das cartas que o jogador da vez marcou.
@@ -258,6 +262,7 @@ export function TelaDoJogo({ partidaId, lobby, presenca, jogo }: Props) {
           voo={animacoes.voo}
           volta={animacoes.volta}
           explosoes={animacoes.explosoes}
+          raiva={raivaNaTela ? { seq: raivaNaTela.seq } : null}
           onClicar={clicar}
           cantoInferiorEsquerdo={<PainelMesa visao={visao} mesa={mesa} presenca={presenca} />}
           sobreAMesa={
@@ -270,6 +275,8 @@ export function TelaDoJogo({ partidaId, lobby, presenca, jogo }: Props) {
                 ocupado={ocupado}
                 onJogar={jogarDado}
               />
+            ) : raivaNaTela ? (
+              <AvisoDaRaiva jogador={raivaNaTela.jogador} mesa={mesa} />
             ) : undefined
           }
         />
@@ -282,7 +289,10 @@ export function TelaDoJogo({ partidaId, lobby, presenca, jogo }: Props) {
           />
         )}
       </div>
-      <aside className="w-full shrink-0 overflow-y-auto border-t border-border bg-panel p-espaco-7 min-[861px]:w-[340px] min-[861px]:border-t-0 min-[861px]:border-l">
+      {/* Com a janela de combate aberta, só os botões de ícones e as gravações do painel respondem. */}
+      <aside
+        className={`${combate && combateVisivel && !raivaNaTela ? "pointer-events-none" : ""} w-full shrink-0 overflow-y-auto border-t border-border bg-panel p-espaco-7 min-[861px]:w-[340px] min-[861px]:border-t-0 min-[861px]:border-l`}
+      >
         <h1 className="text-titulo">{lobby.nome}</h1>
         <p className="dica">Use a roda do mouse para dar zoom e arraste para mover.</p>
 
@@ -341,7 +351,7 @@ export function TelaDoJogo({ partidaId, lobby, presenca, jogo }: Props) {
           <InfoTerritorio territorio={selecionado} visao={visao} mesa={mesa} />
         </Bloco>
 
-        <div className="mt-5 flex flex-wrap gap-espaco-2">
+        <div className="pointer-events-auto mt-5 flex flex-wrap gap-espaco-2">
           <BotaoIcone dica="Regras" onClick={() => setJanela("guia")}>
             📖
           </BotaoIcone>
@@ -353,14 +363,20 @@ export function TelaDoJogo({ partidaId, lobby, presenca, jogo }: Props) {
               🃏 <span className="tabular-nums">{minhasCartas.length}</span>
             </BotaoIcone>
           )}
+          {!interrompida && (
+            <BotaoRaiva partidaId={partidaId} visao={visao} tocando={raivaNaTela !== null} />
+          )}
         </div>
 
         {souAnfitriao && (
-          <Gravacoes
-            partidaId={partidaId}
-            emAndamento={lobby.status === "em_andamento" && !fim}
-            seq={jogo.seq}
-          />
+          // Gravar e parar também valem com a janela de combate aberta.
+          <div className="pointer-events-auto">
+            <Gravacoes
+              partidaId={partidaId}
+              emAndamento={lobby.status === "em_andamento" && !fim}
+              seq={jogo.seq}
+            />
+          </div>
         )}
 
         <LogDaPartida eventos={jogo.eventos} mesa={mesa} partidaId={partidaId} />
@@ -397,77 +413,82 @@ export function TelaDoJogo({ partidaId, lobby, presenca, jogo }: Props) {
           }}
         />
       )}
-      {combate && combateVisivel && (
-        <JanelaDeCombate
-          combate={combate}
-          visao={visao}
-          mesa={mesa}
-          geografia={geografia}
-          jogo={jogo}
-          etapa={etapa}
-          envio={{ ocupado, erro: erroAcao, enviar }}
-          animacoes={animacoes}
-          onFechar={
-            souAtacante && aereoEncerrado && seq !== undefined
-              ? () => fecharCombate(seq)
-              : undefined
-          }
-        />
+      {!raivaNaTela && (
+        <>
+          {combate && combateVisivel && (
+            <JanelaDeCombate
+              combate={combate}
+              visao={visao}
+              mesa={mesa}
+              geografia={geografia}
+              jogo={jogo}
+              etapa={etapa}
+              envio={{ ocupado, erro: erroAcao, enviar }}
+              animacoes={animacoes}
+              onFechar={
+                // Com uma janela do painel aberta por cima, o Esc é dela (não fecha o combate).
+                souAtacante && aereoEncerrado && seq !== undefined && janela === null
+                  ? () => fecharCombate(jogo.seqEventos)
+                  : undefined
+              }
+            />
+          )}
+          {avisoDosCentros && meusCentros && !sorteio && !fim && (
+            <CentrosRecebidos
+              aviso={avisoDosCentros}
+              meus={meusCentros}
+              mesa={mesa}
+              geografia={geografia}
+              onFechar={centros.fechar}
+            />
+          )}
+          {herdadas.aviso && !fim && !combateVisivel && (
+            <AvisoCartasHerdadas aviso={herdadas.aviso} onFechar={herdadas.fechar} />
+          )}
+          {cartasUsadas.aviso && !herdadas.aviso && !fim && !combateVisivel && (
+            <CartasUsadas
+              aviso={cartasUsadas.aviso}
+              mesa={mesa}
+              geografia={geografia}
+              onFechar={cartasUsadas.fechar}
+            />
+          )}
+          {avioes.aviso && !herdadas.aviso && !cartasUsadas.aviso && !fim && !combateVisivel && (
+            <AvioesRecebidos aviso={avioes.aviso} onFechar={avioes.fechar} />
+          )}
+          {objetivo.aviso &&
+            !sorteio &&
+            !avisoDosCentros &&
+            !herdadas.aviso &&
+            !avioes.aviso &&
+            !cartasUsadas.aviso &&
+            !fim &&
+            !combateVisivel && (
+              <AvisoObjetivoRecebido aviso={objetivo.aviso} onFechar={objetivo.fechar} />
+            )}
+          {orientacao.mensagem &&
+            !sorteio &&
+            !avisoDosCentros &&
+            !objetivo.aviso &&
+            !herdadas.aviso &&
+            !avioes.aviso &&
+            !cartasUsadas.aviso &&
+            !fim &&
+            !combateVisivel && (
+              <Orientacao mensagem={orientacao.mensagem} onFechar={orientacao.fechar} />
+            )}
+          {cartasRecebidas.aviso &&
+            !objetivo.aviso &&
+            !herdadas.aviso &&
+            !avioes.aviso &&
+            !cartasUsadas.aviso &&
+            !orientacao.mensagem &&
+            !fim &&
+            !combateVisivel && (
+              <CartasRecebidas aviso={cartasRecebidas.aviso} onFechar={cartasRecebidas.fechar} />
+            )}
+        </>
       )}
-      {avisoDosCentros && meusCentros && !sorteio && !fim && (
-        <CentrosRecebidos
-          aviso={avisoDosCentros}
-          meus={meusCentros}
-          mesa={mesa}
-          geografia={geografia}
-          onFechar={centros.fechar}
-        />
-      )}
-      {herdadas.aviso && !fim && !combateVisivel && (
-        <AvisoCartasHerdadas aviso={herdadas.aviso} onFechar={herdadas.fechar} />
-      )}
-      {cartasUsadas.aviso && !herdadas.aviso && !fim && !combateVisivel && (
-        <CartasUsadas
-          aviso={cartasUsadas.aviso}
-          mesa={mesa}
-          geografia={geografia}
-          onFechar={cartasUsadas.fechar}
-        />
-      )}
-      {avioes.aviso && !herdadas.aviso && !cartasUsadas.aviso && !fim && !combateVisivel && (
-        <AvioesRecebidos aviso={avioes.aviso} onFechar={avioes.fechar} />
-      )}
-      {objetivo.aviso &&
-        !sorteio &&
-        !avisoDosCentros &&
-        !herdadas.aviso &&
-        !avioes.aviso &&
-        !cartasUsadas.aviso &&
-        !fim &&
-        !combateVisivel && (
-          <AvisoObjetivoRecebido aviso={objetivo.aviso} onFechar={objetivo.fechar} />
-        )}
-      {orientacao.mensagem &&
-        !sorteio &&
-        !avisoDosCentros &&
-        !objetivo.aviso &&
-        !herdadas.aviso &&
-        !avioes.aviso &&
-        !cartasUsadas.aviso &&
-        !fim &&
-        !combateVisivel && (
-          <Orientacao mensagem={orientacao.mensagem} onFechar={orientacao.fechar} />
-        )}
-      {cartasRecebidas.aviso &&
-        !objetivo.aviso &&
-        !herdadas.aviso &&
-        !avioes.aviso &&
-        !cartasUsadas.aviso &&
-        !orientacao.mensagem &&
-        !fim &&
-        !combateVisivel && (
-          <CartasRecebidas aviso={cartasRecebidas.aviso} onFechar={cartasRecebidas.fechar} />
-        )}
       {fim && !vitoriaFechada && (
         <TelaDeVitoria visao={visao} mesa={mesa} onFechar={() => setVitoriaFechada(true)} />
       )}

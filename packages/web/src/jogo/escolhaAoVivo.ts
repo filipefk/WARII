@@ -16,6 +16,9 @@ export function useTransmitirEscolha(
   seq: number | undefined,
   // Território que a etapa já escolheu sozinha (carta de um território só), quando a store não tem.
   destinoDaEtapa: TerritorioId | null,
+  // Seq do último lote de eventos que mexeu no jogo (a raiva não conta): o fechamento da janela
+  // de combate vale enquanto ele não muda.
+  seqDoLote: number | undefined,
 ): void {
   const modo = useJogo((s) => s.modo);
   const origem = useJogo((s) => s.origem);
@@ -46,7 +49,7 @@ export function useTransmitirEscolha(
       daBase,
       dados,
       cartasMarcadas: cartas,
-      combateFechado: fechadoNoSeq === seq,
+      combateFechado: fechadoNoSeq !== null && fechadoNoSeq === seqDoLote,
     };
     const texto = JSON.stringify(escolha);
     if (texto === ultima.current) return undefined;
@@ -69,5 +72,6 @@ export function useTransmitirEscolha(
     dados,
     cartas,
     fechadoNoSeq,
+    seqDoLote,
   ]);
 }

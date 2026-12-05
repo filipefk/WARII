@@ -1,6 +1,6 @@
 // Regras do jogo: criação da partida, aplicação de ações, consultas e visão por jogador.
 export type { Acao, TipoAcao } from "./acoes.js";
-export { aplicarAcao } from "./aplicar.js";
+export { aplicarAcao, type OpcoesDeAplicar } from "./aplicar.js";
 export {
   calcularRecebimento,
   type CalculoRecebimento,

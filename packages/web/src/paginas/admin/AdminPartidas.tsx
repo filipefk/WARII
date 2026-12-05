@@ -28,7 +28,7 @@ const SITUACAO: Record<StatusPartida, string> = {
   cancelada: "cancelada",
 };
 
-type Janela = { tipo: "encerrar" | "apagar"; partida: PartidaAdminDto };
+type Janela = { tipo: "encerrar" | "apagar" | "raivas"; partida: PartidaAdminDto };
 
 function LinhaPartida({
   partida,
@@ -90,6 +90,9 @@ function LinhaPartida({
           <Botao onClick={() => abrir({ tipo: "encerrar", partida })}>
             {partida.status === "aguardando" ? "Cancelar partida" : "Encerrar partida"}
           </Botao>
+        )}
+        {partida.status === "em_andamento" && (
+          <Botao onClick={() => abrir({ tipo: "raivas", partida })}>Zerar raivas</Botao>
         )}
         <Botao onClick={() => abrir({ tipo: "apagar", partida })}>Apagar</Botao>
       </div>
@@ -164,6 +167,17 @@ export function AdminPartidas() {
           {janela.partida.status === "aguardando"
             ? "A sala de espera fecha e o convite deixa de valer. Os participantes são avisados."
             : "A partida termina agora, sem vencedor. Os jogadores continuam vendo o tabuleiro, mas não jogam mais."}
+        </Confirmar>
+      )}
+      {janela?.tipo === "raivas" && (
+        <Confirmar
+          titulo={`Zerar raivas de ${janela.partida.nome}`}
+          rotulo="Zerar raivas"
+          onFechar={() => setJanela(null)}
+          acao={() => apiAdmin.zerarRaivas(janela.partida.id)}
+        >
+          Todos os jogadores da partida poderão usar a raiva de novo. A partida não muda em nada e a
+          mesa é avisada no log.
         </Confirmar>
       )}
       {janela?.tipo === "apagar" && (

@@ -30,6 +30,7 @@ export const apiAdmin = {
 
   listarPartidas: () => requisitar<PartidaAdminDto[]>("GET", "/admin/partidas"),
   encerrarPartida: (id: string) => requisitar<void>("POST", partida(id, "/encerrar")),
+  zerarRaivas: (id: string) => requisitar<void>("POST", partida(id, "/raivas/zerar")),
   apagarPartida: (id: string) => requisitar<void>("DELETE", partida(id)),
 
   listarGravacoes: () => requisitar<GravacaoAdminDto[]>("GET", "/admin/gravacoes"),

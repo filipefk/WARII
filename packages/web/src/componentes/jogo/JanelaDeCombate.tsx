@@ -230,7 +230,8 @@ export function JanelaDeCombate({
       largura="max-w-[960px]"
       fundo="bg-panel"
       deixarClicarFora={naReproducao}
-      sobreOMapa={naReproducao}
+      // Não cobre o painel lateral: os botões de regras, cartas e raiva seguem clicáveis.
+      sobreOMapa
       onEsc={!deveAgir && onFechar ? onFechar : () => {}}
     >
       <div className="grid gap-espaco-7 min-[760px]:grid-cols-[minmax(0,1fr)_290px]">

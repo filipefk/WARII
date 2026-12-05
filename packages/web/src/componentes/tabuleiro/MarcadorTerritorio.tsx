@@ -2,6 +2,7 @@
 // cilíndricas de plástico na cor do dono com os exércitos no topo (brilho, reflexo, sulco e sombra),
 // nome com halo, países incluídos e alfinete de centro estratégico.
 import type { CorId, TerritorioId } from "@warii/engine";
+import type { CSSProperties } from "react";
 import { TONS } from "../../ui/cores";
 import type { Ponto } from "../../mapa/geografia";
 import { ID_SELO_BRILHO, ID_SELO_LATERAL } from "./DefsDoJogo";
@@ -18,6 +19,8 @@ interface Props {
   exercitos: number;
   // Vago na ocupação inicial: o nome ganha destaque.
   vago?: boolean;
+  // "Raiva": para onde a pilha de fichas voa e quando (variáveis de vooDaPeca); ausente fora dela.
+  voo?: CSSProperties;
 }
 
 // Ficha vista um pouco de cima: topo elíptico e lateral com espessura.
@@ -67,6 +70,7 @@ export function MarcadorTerritorio({
   dono,
   exercitos,
   vago = false,
+  voo,
 }: Props) {
   const yNome = dono ? y + 18 : y;
   const n = dono ? fichasDaPilha(exercitos) : 0;
@@ -76,7 +80,8 @@ export function MarcadorTerritorio({
   return (
     <g className={vago ? "mapa-rotulo vago" : "mapa-rotulo"}>
       {dono && (
-        <g className="mapa-selo" data-marcador={id}>
+        // Na raiva só a pilha de fichas voa; o nome fica no mapa.
+        <g className={`mapa-selo${voo ? " raiva-peca" : ""}`} data-marcador={id} style={voo}>
           {Array.from({ length: n }, (_, k) => (
             <Ficha
               key={k}

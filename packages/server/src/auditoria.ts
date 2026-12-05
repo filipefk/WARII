@@ -41,7 +41,8 @@ export type EventoDeAuditoria =
   | "admin_sem_senha"
   | "gravacao_iniciada"
   | "gravacao_encerrada"
-  | "gravacao_apagada";
+  | "gravacao_apagada"
+  | "raivas_zeradas";
 
 // Eventos que indicam ataque ou falha vão como `warn`; o resto como `info`.
 const ALERTAS = new Set<EventoDeAuditoria>([

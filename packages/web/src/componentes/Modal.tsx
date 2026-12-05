@@ -2,6 +2,7 @@
 // cheia sem escurecer o fundo (só barra os cliques; clicar fora fecha), painel centralizado com cabeçalho (título, abas, fechar) e corpo com rolagem própria. O cabeçalho
 // arrasta a janela, como no JanelaPopup.
 import { type ReactNode, useEffect } from "react";
+import { createPortal } from "react-dom";
 import { useArrastavel } from "./arrastavel";
 
 export interface Aba<T extends string> {
@@ -72,9 +73,10 @@ export function Modal({
     return () => window.removeEventListener("keydown", aoTeclar);
   }, [onFechar]);
 
-  return (
+  // No body e acima das janelas (z-20): abre por cima da janela de combate, que também está no body.
+  return createPortal(
     <div
-      className="fixed inset-0 z-20 flex items-center justify-center p-espaco-7"
+      className="fixed inset-0 z-30 flex items-center justify-center p-espaco-7"
       onClick={(e) => {
         if (e.target === e.currentTarget) onFechar();
       }}
@@ -108,6 +110,7 @@ export function Modal({
           </div>
         )}
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }

@@ -17,7 +17,7 @@ import { sessaoAtiva } from "../auth/sessoes.js";
 import { mensagemDaEntradaInvalida } from "../erros.js";
 import { contarErroInterno } from "../metricas.js";
 import { ErroDeLobby, obterLobby } from "../partidas/lobby.js";
-import { processarAcao } from "./acoes.js";
+import { aplicarEGravar, processarAcao } from "./acoes.js";
 import { agendarRobo, esquecerRobo, iniciarRobos, pararRobos } from "./robos.js";
 import { emitirEstado, emitirLobby, emitirPresenca } from "./emissao.js";
 import { ErroDeTempoReal, partidaInexistente } from "./erros.js";
@@ -61,6 +61,8 @@ export interface TempoReal {
   estaOnline(usuarioId: string): boolean;
   // Entrega o convite do anfitrião a todas as conexões do usuário.
   convidar(usuarioId: string, convite: ConviteDto): void;
+  // Aplica a ação `zerarRaivas` (do administrador), pela fila da partida, e avisa a mesa.
+  zerarRaivas(partidaId: string, usuarioId: string): Promise<Confirmacao>;
 }
 
 declare module "fastify" {
@@ -319,6 +321,11 @@ export function registrarTempoReal(app: FastifyInstance): void {
     },
     convidar(usuarioId, convite) {
       io.to(salaDoUsuario(usuarioId)).emit("convite", convite);
+    },
+    zerarRaivas(partidaId, usuarioId) {
+      return naFila(partidaId, () =>
+        aplicarEGravar(io, log, partidaId, usuarioId, { tipo: "zerarRaivas" }),
+      );
     },
     sessoesDoUsuarioEncerradas(usuarioId, exceto) {
       emSegundoPlano("o encerramento das sessões", async () => {

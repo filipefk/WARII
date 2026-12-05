@@ -18,14 +18,21 @@ import { fecharGravacaoAtiva } from "../gravacoes/gravacoes.js";
 import { contarAcao } from "../metricas.js";
 import { rngCrypto } from "../partidas/rng.js";
 import { emitirEstado } from "./emissao.js";
-import { descartarPartida, guardarPartida, naFila, partidaAtiva } from "./partidasAtivas.js";
+import {
+  descartarPartida,
+  escolhaAtual,
+  guardarEscolha,
+  guardarPartida,
+  naFila,
+  partidaAtiva,
+} from "./partidasAtivas.js";
 import {
   agendarRobo,
   avisarEmpateNoSorteio,
   avisarResultadoDoCombate,
   avisarSorteioConcluido,
 } from "./robos.js";
-import { salaDoJogador, type ServidorIo } from "./tipos.js";
+import { salaDaPartida, salaDoJogador, type ServidorIo } from "./tipos.js";
 
 // Ações no máximo entre dois snapshots (além dos gravados a cada nova vez e no fim).
 export const INTERVALO_SNAPSHOT = 50;
@@ -48,6 +55,13 @@ export async function processarAcao(
   usuarioId: string,
   acao: Acao,
 ): Promise<Confirmacao> {
+  // Zerar as raivas é só do administrador, pela rota REST (admin/rotas.ts).
+  if (acao.tipo === "zerarRaivas") {
+    return {
+      ok: false,
+      erro: { codigo: "ACAO_BLOQUEADA", mensagem: "só o administrador" },
+    };
+  }
   const confirmacao = await naFila(partidaId, () =>
     aplicarEGravar(io, log, partidaId, usuarioId, acao),
   );
@@ -64,6 +78,10 @@ export async function aplicarEGravar(
   acao: Acao,
 ): Promise<Confirmacao> {
   const atual = await partidaAtiva(partidaId);
+  // Robôs nunca sentem raiva (a IA não a escolhe; isto só garante).
+  if (acao.tipo === "raiva" && atual.robos.has(usuarioId)) {
+    return { ok: false, erro: { codigo: "ACAO_BLOQUEADA", mensagem: "robôs não sentem raiva" } };
+  }
   const { rng, sorteios } = gravarRng(rngCrypto());
   const resultado = aplicarAcao(atual.estado, usuarioId, acao, rng);
   contarAcao(resultado.ok);
@@ -153,6 +171,16 @@ export async function aplicarEGravar(
       visaoDoJogador(novo, jogador.id),
       seq,
     );
+  }
+  // A raiva (e zerar as raivas) não muda nada da vez: a escolha em andamento de quem age continua valendo no seq novo
+  // (senão quem acompanha perderia o espelho até a próxima mudança).
+  if (acao.tipo === "raiva" || acao.tipo === "zerarRaivas") {
+    const escolha = escolhaAtual(partidaId, atual.seq);
+    if (escolha) {
+      const nova = { ...escolha, seq };
+      guardarEscolha(partidaId, nova);
+      io.to(salaDaPartida(partidaId)).emit("escolha", partidaId, nova);
+    }
   }
   return { ok: true };
 }

@@ -23,6 +23,8 @@ import { Tabuleiro } from "../tabuleiro/Tabuleiro";
 import { CartasUsadas } from "./CartasUsadas";
 import { InfoTerritorio } from "./InfoTerritorio";
 import { combateNaTela, JanelaDeCombate } from "./JanelaDeCombate";
+import { AvisoDaRaiva } from "./Raiva";
+import { DURACAO_RAIVA_MS } from "../tabuleiro/Raiva";
 import type { Envio } from "./PainelAcao";
 import {
   Bloco,
@@ -194,15 +196,15 @@ export function TocadorDeGravacao({
 
   // Avança sozinho enquanto toca; para na última jogada.
   const rodando = tocando && !ultimo;
+  // A jogada atual é uma "raiva": a animação dura o mesmo em qualquer velocidade.
+  const raiva = indice > 0 && jogo.raiva?.seq === jogo.seq ? jogo.raiva : null;
   const duracao = indice === 0 ? INTERVALO_MS : duracaoDoQuadro(jogo.ultimos);
+  const espera = raiva ? DURACAO_RAIVA_MS + 200 : duracao / velocidade;
   useEffect(() => {
     if (!rodando) return undefined;
-    const id = window.setTimeout(
-      () => setIndice(Math.min(total, indice + 1)),
-      duracao / velocidade,
-    );
+    const id = window.setTimeout(() => setIndice(Math.min(total, indice + 1)), espera);
     return () => window.clearTimeout(id);
-  }, [rodando, indice, duracao, velocidade, total]);
+  }, [rodando, indice, espera, total]);
 
   const irPara = (i: number) => {
     const destino = Math.max(0, Math.min(total, i));
@@ -248,12 +250,14 @@ export function TocadorDeGravacao({
   const presenca = useMemo(() => reproducao.participantes.map((p) => p.id), [reproducao]);
   const animacoes = animacoesDoMapa(visao, jogo, mesa);
   const combate = combateNaTela(visao, jogo);
-  const combateVisivel = combate !== null;
+  // Durante a raiva a janela de combate sai da frente (volta na jogada seguinte).
+  const combateVisivel = combate !== null && raiva === null;
   const usoDeCartas =
     jogo.cartasUsadas !== null &&
     jogo.cartasUsadas.seq === jogo.seqEventos &&
     jogo.cartasUsadas.seq !== cartasFechadasNoSeq &&
-    !combateVisivel
+    !combateVisivel &&
+    raiva === null
       ? jogo.cartasUsadas
       : null;
   // Sorteio do distribuidor: os dados na mesa durante a fase e na jogada que o conclui.
@@ -309,6 +313,7 @@ export function TocadorDeGravacao({
           voo={animacoes.voo}
           volta={animacoes.volta}
           explosoes={animacoes.explosoes}
+          raiva={raiva ? { seq: raiva.seq } : null}
           onClicar={(t) => setSelecionado(t === selecionado ? null : t)}
           cantoInferiorEsquerdo={<PainelMesa visao={visao} mesa={mesa} presenca={presenca} />}
           sobreAMesa={
@@ -320,6 +325,8 @@ export function TocadorDeGravacao({
                 mesa={mesa}
                 ocupado
               />
+            ) : raiva ? (
+              <AvisoDaRaiva jogador={raiva.jogador} mesa={mesa} />
             ) : undefined
           }
         />

@@ -125,13 +125,24 @@ export function BotaoIcone({
   dica,
   onClick,
   children,
+  className = "",
+  disabled = false,
 }: {
   dica: string;
   onClick: () => void;
   children: ReactNode;
+  className?: string;
+  disabled?: boolean;
 }) {
   return (
-    <button type="button" className="botao" title={dica} aria-label={dica} onClick={onClick}>
+    <button
+      type="button"
+      className={`botao ${className}`}
+      title={dica}
+      aria-label={dica}
+      disabled={disabled}
+      onClick={onClick}
+    >
       {children}
     </button>
   );

@@ -30,7 +30,12 @@ import {
   LIMITE_CORPO_AVATAR,
   removerAvatar,
 } from "../usuarios/avatar.js";
-import { apagarPartida, encerrarPartida, listarTodasAsPartidas } from "./partidas.js";
+import {
+  apagarPartida,
+  encerrarPartida,
+  exigirEmAndamento,
+  listarTodasAsPartidas,
+} from "./partidas.js";
 import {
   apagarUsuario,
   criarUsuario,
@@ -234,6 +239,19 @@ export async function rotasDeAdmin(app: FastifyInstance): Promise<void> {
         status,
       });
       app.tempoReal.partidaEncerrada(params.data.id);
+    });
+  });
+
+  // Zera as raivas usadas na partida em andamento: vira a ação `zerarRaivas` do log.
+  app.post("/partidas/:id/raivas/zerar", escrita, async (requisicao, resposta) => {
+    const params = ParametroPartida.safeParse(requisicao.params);
+    if (!params.success) return inexistente(resposta, "PARTIDA");
+    const adminId = sessaoDa(requisicao).usuario.id;
+    return responder(resposta, async () => {
+      await exigirEmAndamento(params.data.id);
+      const r = await app.tempoReal.zerarRaivas(params.data.id, adminId);
+      if (!r.ok) throw new ErroDeAdmin(409, r.erro.codigo, r.erro.mensagem);
+      auditar(requisicao.log, "raivas_zeradas", { adminId, partidaId: params.data.id });
     });
   });
 

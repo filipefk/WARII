@@ -1,6 +1,7 @@
 // Base aérea de um jogador na borda do tabuleiro (componente BaseAerea do sistema): 10 vagas de
 // caça delta, preenchidas na cor do dono conforme os bombardeiros na base.
 import { CORES, type CorId } from "@warii/engine";
+import type { CSSProperties } from "react";
 import { TONS } from "../../ui/cores";
 import { CACA_DELTA, Caca3D, RASTRO_CACA } from "./pecas";
 
@@ -14,9 +15,11 @@ interface Props {
   // null = base sem jogador.
   dono: CorId | null;
   bombardeiros: number;
+  // "Raiva": estilo do voo de cada avião (pela chave e pela posição dele no tabuleiro).
+  voo?: (chave: string, ponto: [number, number]) => CSSProperties;
 }
 
-export function BaseAerea({ x, y, dono, bombardeiros }: Props) {
+export function BaseAerea({ x, y, dono, bombardeiros, voo }: Props) {
   const cor = dono ? TONS[dono].fundo : null;
   const n = dono ? Math.min(VAGAS_DA_BASE, bombardeiros) : 0;
   return (
@@ -53,10 +56,12 @@ export function BaseAerea({ x, y, dono, bombardeiros }: Props) {
       {Array.from({ length: VAGAS_DA_BASE }, (_, k) => {
         const ocupada = k < n;
         const deCabeca = k % 2 === 0;
-        const posicao = `translate(${x - 78 + k * 24} ${y + (k % 2 ? 1 : -1)}) scale(.4)`;
+        const px = x - 78 + k * 24;
+        const py = y + (k % 2 ? 1 : -1);
+        const posicao = `translate(${px} ${py}) scale(.4)`;
         if (ocupada && cor) {
-          return (
-            <g key={k} className="mapa-vaga ocupada" transform={posicao}>
+          const aviao = (
+            <g className="mapa-vaga ocupada" transform={posicao}>
               <path
                 className="rastro"
                 d={RASTRO_CACA}
@@ -64,6 +69,14 @@ export function BaseAerea({ x, y, dono, bombardeiros }: Props) {
               />
               <Caca3D cor={cor} rotacao={deCabeca ? 180 : 0} />
             </g>
+          );
+          // O voo da raiva vai num grupo de fora: o transform do CSS trocaria o `posicao`.
+          return voo ? (
+            <g key={k} className="raiva-peca" style={voo(`base:${x}:${y}:${k}`, [px, py])}>
+              {aviao}
+            </g>
+          ) : (
+            <g key={k}>{aviao}</g>
           );
         }
         return (

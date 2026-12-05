@@ -70,6 +70,10 @@ export type Evento =
       readonly quantidade: number;
     }
   | { readonly tipo: "faseAlterada"; readonly jogador: JogadorId; readonly fase: Fase }
+  // Brincadeira: o jogador varreu o tabuleiro com raiva (só a animação; nada muda).
+  | { readonly tipo: "raiva"; readonly jogador: JogadorId }
+  // As raivas usadas foram zeradas: todos podem usar a sua de novo.
+  | { readonly tipo: "raivasZeradas" }
   // Combate terrestre declarado e encerrado (a janela de combate da mesa).
   | {
       readonly tipo: "ataqueTerrestreIniciado";

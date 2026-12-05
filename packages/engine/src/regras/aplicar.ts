@@ -20,7 +20,7 @@ import {
 import { descartar, reforcarComCartas, transportarComCartas } from "./cartas.js";
 import { jogadorDaVez, jogadoresQueAgem } from "./consultas.js";
 import { rolarDistribuidor } from "./criar.js";
-import type { Contexto } from "./contexto.js";
+import { type Contexto, emitir } from "./contexto.js";
 import { deslocar, encerrarAtaques, encerrarJogada } from "./deslocamento.js";
 import type { EstadoPartida, EtapaAerea, Fase, JogadorId } from "./estado.js";
 import { verificarFimDeJogo } from "./objetivos.js";
@@ -54,6 +54,8 @@ const FASES: Readonly<Record<TipoAcao, readonly Fase[]>> = {
   transportarComCartas: DA_VEZ,
   descartar: DA_VEZ,
   encerrarJogada: ["ATACAR", "DESLOCAR"],
+  raiva: DA_VEZ,
+  zerarRaivas: ["PREP_DISTRIBUIDOR", "PREP_OCUPACAO", ...DA_VEZ],
 };
 
 const USO_DE_CARTAS: readonly TipoAcao[] = [
@@ -154,7 +156,46 @@ function executar(ctx: Contexto, jogadorId: JogadorId, acao: Acao): void {
       return descartar(ctx, acao.cartas);
     case "encerrarJogada":
       return encerrarJogada(ctx);
+    case "raiva":
+      return raiva(ctx, jogadorId);
+    case "zerarRaivas":
+      return zerarRaivas(ctx);
   }
+}
+
+// A "Raiva" vale para qualquer jogador ativo, na vez de qualquer um e até no meio de um combate,
+// a partir da etapa 2 da primeira rodada (todos já posicionaram). Uma vez por partida.
+function validarRaiva(estado: EstadoPartida, indice: number, repeticao: boolean): void {
+  exigir(DA_VEZ.includes(estado.fase), "FASE_ERRADA", "A raiva só vale durante as jogadas");
+  exigir(
+    !(estado.rodada === 1 && estado.etapaPrimeiraRodada === 1),
+    "ACAO_BLOQUEADA",
+    "A raiva só vale depois que todos posicionaram os exércitos",
+  );
+  const j = estado.jogadores[indice];
+  exigir(j?.eliminado === false, "ACAO_BLOQUEADA", "Jogador eliminado não sente raiva");
+  // Na repetição de um log, vale o que foi aceito: houve partidas com a trava desligada (testes).
+  exigir(
+    repeticao || j.raivaUsada !== true,
+    "ACAO_BLOQUEADA",
+    "Você já usou a sua raiva nesta partida",
+  );
+}
+
+function raiva(ctx: Contexto, jogadorId: JogadorId): void {
+  const j = ctx.estado.jogadores.find((x) => x.id === jogadorId);
+  if (j !== undefined) j.raivaUsada = true;
+  emitir(ctx, { tipo: "raiva", jogador: jogadorId });
+}
+
+function zerarRaivas(ctx: Contexto): void {
+  for (const j of ctx.estado.jogadores) delete j.raivaUsada;
+  emitir(ctx, { tipo: "raivasZeradas" });
+}
+
+export interface OpcoesDeAplicar {
+  // Repetição de um log gravado (só tem ações aceitas): não reaplica o "uma raiva por partida".
+  readonly repeticao?: boolean;
 }
 
 export function aplicarAcao(
@@ -162,11 +203,25 @@ export function aplicarAcao(
   jogadorId: JogadorId,
   acao: Acao,
   rng: Rng,
+  opcoes: OpcoesDeAplicar = {},
 ): Resultado {
   try {
     exigir(estado.fase !== "FIM", "PARTIDA_ENCERRADA", "A partida já terminou");
+    // Do administrador, que pode não ser jogador da partida.
+    if ((acao as { tipo?: unknown } | null)?.tipo === "zerarRaivas") {
+      const ctx: Contexto = { estado: copiaJson(estado), eventos: [], rng };
+      executar(ctx, jogadorId, acao);
+      return { ok: true, estado: ctx.estado, eventos: ctx.eventos };
+    }
     const indice = estado.jogadores.findIndex((j) => j.id === jogadorId);
     exigir(indice >= 0, "JOGADOR_INEXISTENTE", "Jogador não está na partida");
+    // Neutra: não depende de quem age, não fecha combate nem confere o fim do jogo.
+    if ((acao as { tipo?: unknown } | null)?.tipo === "raiva") {
+      validarRaiva(estado, indice, opcoes.repeticao === true);
+      const ctx: Contexto = { estado: copiaJson(estado), eventos: [], rng };
+      executar(ctx, jogadorId, acao);
+      return { ok: true, estado: ctx.estado, eventos: ctx.eventos };
+    }
     // Fora da vez, só o defensor rolando os próprios dados de defesa ou antiaérea, ou quem ainda
     // não rolou no sorteio do distribuidor.
     if (!jogadoresQueAgem(estado).includes(jogadorId)) {

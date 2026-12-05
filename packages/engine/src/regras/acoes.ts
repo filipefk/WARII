@@ -69,6 +69,12 @@ export type Acao =
     }
   | { readonly tipo: "descartar"; readonly cartas: readonly CartaId[] }
   // Fim da vez: compra as cartas, se houve conquista, e passa a vez (§9.2).
-  | { readonly tipo: "encerrarJogada" };
+  | { readonly tipo: "encerrarJogada" }
+  // Brincadeira, fora das regras do jogo de tabuleiro: o jogador "varre o tabuleiro com raiva".
+  // Não muda nada da partida; só marca o uso (uma vez por partida) e emite o evento `raiva`.
+  | { readonly tipo: "raiva" }
+  // Zera as raivas usadas de todos. Do administrador (tela /admin/partidas), que pode não estar na
+  // partida: vale de qualquer um. Também neutra: não muda nada da partida.
+  | { readonly tipo: "zerarRaivas" };
 
 export type TipoAcao = Acao["tipo"];

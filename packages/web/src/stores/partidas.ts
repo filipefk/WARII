@@ -35,6 +35,15 @@ export interface JogoRecebido {
   // Fim do sorteio do distribuidor recebido ao vivo: as rolagens (para a janela do sorteio ficar
   // aberta mais um pouco com o resultado), a hora em que chegou e os CEs distribuídos em seguida.
   sorteio: SorteioConcluido | null;
+  // Última "Raiva" (a brincadeira de varrer o tabuleiro): quem e em que seq, para a animação.
+  raiva: RaivaRecebida | null;
+}
+
+export interface RaivaRecebida {
+  seq: number;
+  jogador: string;
+  // Quando chegou (a animação só toca se ainda estiver nos 3 s dela).
+  recebidaEm: number;
 }
 
 export interface SorteioConcluido {
@@ -87,6 +96,7 @@ export function jogoInicial(visao: VisaoPartida, seq: number): JogoRecebido {
     herdadas: null,
     cartasUsadas: null,
     sorteio: null,
+    raiva: null,
   };
 }
 
@@ -98,18 +108,27 @@ export function acumularEventos(
   visao: VisaoPartida,
   seq: number,
 ): JogoRecebido {
+  const raiva = eventos.find((e) => e.tipo === "raiva");
+  // A raiva (e zerar as raivas) não muda nada da partida: o lote só delas não substitui o último
+  // lote (que mantém a janela do ataque aéreo encerrado, as animações em curso e os avisos).
+  const soRaiva =
+    eventos.length > 0 && eventos.every((e) => e.tipo === "raiva" || e.tipo === "raivasZeradas");
   return {
     visao,
     seq,
     eventos: [...jogo.eventos, ...eventos].slice(-MAXIMO_EVENTOS_GUARDADOS),
-    seqEventos: seq,
-    ultimos: eventos,
+    seqEventos: soRaiva ? jogo.seqEventos : seq,
+    ultimos: soRaiva ? jogo.ultimos : eventos,
     combate: eventos.some(TEM_COMBATE) ? { seq, eventos } : jogo.combate,
     fimDaVez: cartasDoFimDaVez(jogo.visao, eventos, seq) ?? jogo.fimDaVez,
     inicioDaVez: avioesRecebidos(visao, eventos, seq) ?? jogo.inicioDaVez,
     herdadas: cartasHerdadas(visao, eventos, seq) ?? jogo.herdadas,
     cartasUsadas: eventos.some(USOU_CARTAS) ? { seq, eventos } : jogo.cartasUsadas,
     sorteio: sorteioConcluido(eventos, seq) ?? jogo.sorteio,
+    raiva:
+      raiva?.tipo === "raiva"
+        ? { seq, jogador: raiva.jogador, recebidaEm: Date.now() }
+        : jogo.raiva,
   };
 }
 

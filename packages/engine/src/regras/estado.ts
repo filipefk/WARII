@@ -44,6 +44,9 @@ export interface EstadoJogador {
   bombardeirosCaixa: number;
   eliminado: boolean;
   eliminadoPor: JogadorId | null;
+  // Já usou a "Raiva" (brincadeira de varrer o tabuleiro, uma vez por partida). Ausente nos
+  // estados anteriores à ação.
+  raivaUsada?: boolean;
 }
 
 // Exércitos ainda a colocar na fase de recebimento. O +1 de cada CE é colocado automaticamente.

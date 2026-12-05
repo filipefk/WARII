@@ -973,3 +973,62 @@ describe("Objetivos, eliminação e vitória (§10–11)", () => {
     igual(cumpre("obj20", { novayork: ["A", 20], japao: ["B", 20] }), false, "Japão de outro");
   });
 });
+
+describe("Raiva (brincadeira, fora das regras)", () => {
+  const raiva: Acao = { tipo: "raiva" };
+
+  test("Qualquer jogador, fora da vez, uma vez por partida; nada mais muda", () => {
+    const e = terrestre(4, 2);
+    const r = rodarSo(e, "C", raiva, []);
+    igual(eventos(r, "raiva"), [{ tipo: "raiva", jogador: "C" }], "evento");
+    igual(jog(r.estado, "C").raivaUsada, true, "marcada");
+    const { jogadores: _a, ...restoAntes } = e;
+    const { jogadores: _b, ...restoDepois } = r.estado;
+    igual(restoDepois, restoAntes, "partida intacta");
+    igual(visaoDoJogador(r.estado, "A").jogadores[2]?.raivaUsada, true, "pública na visão");
+    recusa(r.estado, "C", raiva, "ACAO_BLOQUEADA");
+    rodarSo(r.estado, "A", raiva, []);
+    const repetida = aplicarAcao(r.estado, "C", raiva, rngComSemente(1), { repeticao: true });
+    verdade(repetida.ok, "a repetição de um log aceita a raiva já usada");
+  });
+
+  test("Não fecha o combate aberto nem atrapalha a defesa pendente", () => {
+    const r1 = rodarSo(terrestre(6, 3), "A", atqMexNy(3), d6(6, 5, 4));
+    const r2 = rodarSo(r1.estado, "A", raiva, []);
+    igual(r2.estado.turno, r1.estado.turno, "turno igual");
+    const r3 = rodarSo(r2.estado, "B", raiva, []);
+    igual(r3.estado.turno.conflitoTerrestre?.alvo, "novayork", "combate segue aberto");
+    rodarSo(r3.estado, "B", { tipo: "rolarDefesa" }, d6(1, 1, 1));
+  });
+
+  test("Zerar as raivas: todos podem usar de novo; nada mais muda", () => {
+    const usadas = rodarSo(rodarSo(terrestre(4, 2), "A", raiva, []).estado, "B", raiva, []);
+    // Do administrador, que não joga a partida.
+    const r = rodarSo(usadas.estado, "admin", { tipo: "zerarRaivas" }, []);
+    igual(eventos(r, "raivasZeradas"), [{ tipo: "raivasZeradas" }], "evento");
+    igual(
+      r.estado.jogadores.map((j) => j.raivaUsada === true),
+      [false, false, false],
+      "zeradas",
+    );
+    const { jogadores: _a, ...restoAntes } = usadas.estado;
+    const { jogadores: _b, ...restoDepois } = r.estado;
+    igual(restoDepois, restoAntes, "partida intacta");
+    rodarSo(r.estado, "A", raiva, []);
+  });
+
+  test("Só depois que todos posicionaram (etapa 2 da primeira rodada)", () => {
+    const etapa1 = {
+      ...montar({ donos: {}, fase: "RECEBER" }),
+      rodada: 1,
+      etapaPrimeiraRodada: 1 as const,
+    };
+    recusa(etapa1, "A", raiva, "ACAO_BLOQUEADA");
+    const etapa2 = { ...etapa1, fase: "ATACAR" as const, etapaPrimeiraRodada: 2 as const };
+    rodarSo(etapa2, "B", raiva, []);
+    recusa(montar({ donos: {}, fase: "PREP_OCUPACAO" }), "A", raiva, "FASE_ERRADA");
+    const eliminado = montar({ donos: {} });
+    eliminado.jogadores[1] = { ...jog(eliminado, "B"), eliminado: true };
+    recusa(eliminado, "B", raiva, "ACAO_BLOQUEADA");
+  });
+});

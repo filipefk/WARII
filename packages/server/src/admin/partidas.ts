@@ -97,6 +97,18 @@ async function travar(tx: Transacao, partidaId: string) {
   return linha;
 }
 
+// A partida precisa estar em andamento para zerar as raivas (ação do log).
+export async function exigirEmAndamento(partidaId: string): Promise<void> {
+  const [linha] = await db
+    .select({ status: partidas.status })
+    .from(partidas)
+    .where(eq(partidas.id, partidaId));
+  if (!linha) throw partidaInexistente();
+  if (linha.status !== "em_andamento") {
+    throw new ErroDeAdmin(409, "PARTIDA_NAO_EM_ANDAMENTO", "a partida não está em andamento");
+  }
+}
+
 // Devolve o novo status (cancelada ou encerrada).
 export async function encerrarPartida(partidaId: string): Promise<StatusPartida> {
   return db.transaction(async (tx) => {

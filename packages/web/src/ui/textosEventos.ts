@@ -163,6 +163,10 @@ export function textoDoEvento(e: Evento, nome: (jogadorId: string) => string): s
           ? "(outro jogador eliminou a cor)"
           : "(você ficou com um território só)"
       }: ${textoObjetivo(e.objetivo)}`;
+    case "raiva":
+      return `${nome(e.jogador)} ficou com raiva e varreu o tabuleiro!`;
+    case "raivasZeradas":
+      return "O administrador zerou as raivas: todos podem usar a sua de novo.";
     case "vitoria":
       return `${nome(e.jogador)} venceu! Objetivo: ${textoObjetivo(e.objetivo)}`;
     default: {

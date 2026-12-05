@@ -20,6 +20,7 @@ export interface VisaoJogador {
   // Só do próprio jogador (e do vencedor, no fim); dos outros, null.
   readonly objetivoId: string | null;
   readonly objetivoOriginalId: string | null;
+  readonly raivaUsada: boolean;
 }
 
 export interface VisaoPartida extends Omit<EstadoPartida, "jogadores" | "monte"> {
@@ -51,6 +52,7 @@ export function visaoDoJogador(estado: EstadoPartida, jogadorId: JogadorId | nul
         cartas: proprio ? j.cartas : null,
         objetivoId: revelaObjetivo ? j.objetivoId : null,
         objetivoOriginalId: revelaObjetivo ? j.objetivoOriginalId : null,
+        raivaUsada: j.raivaUsada === true,
       };
     }),
   };
@@ -79,6 +81,7 @@ export function estadoDaVisao(visao: VisaoPartida): EstadoPartida {
       bombardeirosCaixa: j.bombardeirosCaixa,
       eliminado: j.eliminado,
       eliminadoPor: j.eliminadoPor,
+      ...(j.raivaUsada ? { raivaUsada: true } : {}),
     })),
   };
 }

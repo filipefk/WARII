@@ -75,6 +75,8 @@ export const esquemaAcao = z.discriminatedUnion("tipo", [
   }),
   z.strictObject({ tipo: z.literal("descartar"), cartas: listaDeCartas.min(1) }),
   z.strictObject({ tipo: z.literal("encerrarJogada") }),
+  z.strictObject({ tipo: z.literal("raiva") }),
+  z.strictObject({ tipo: z.literal("zerarRaivas") }),
 ]);
 
 export type AcaoEntrada = z.infer<typeof esquemaAcao>;

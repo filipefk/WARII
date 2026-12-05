@@ -347,6 +347,41 @@ describe("servidor de partida (Socket.IO)", { skip: motivoSemBanco, concurrency:
     assert.equal(depois.escuta.escolhas().length, 0, "nada de escolha velha");
   });
 
+  test("raiva: qualquer jogador, depois do posicionamento, uma vez, no log e para a mesa", async () => {
+    Object.assign(LIMITES_DO_SOCKET, { capacidade: 1e6, porSegundo: 1e6 });
+    const { partidaId, jogadores } = await partidaEmJogo(3);
+    const robo = rngComSemente(11);
+    const raiva: Acao = { tipo: "raiva" };
+    await jogar(partidaId, jogadores, robo, 200, (e) => e.rodada >= 1 && e.fase === "RECEBER");
+    const cedo = (await verPartida(partidaId)).estado;
+    assert.equal(cedo.etapaPrimeiraRodada, 1);
+    const foraCedo = obter(
+      jogadores.find((j) => j !== daVez(cedo, jogadores)),
+      "fora da vez",
+    );
+    assert.equal(codigo(await agir(foraCedo.cliente, partidaId, raiva)), "ACAO_BLOQUEADA");
+
+    await jogar(partidaId, jogadores, robo, 400, (e) => e.etapaPrimeiraRodada !== 1);
+    const { estado, seq } = await verPartida(partidaId);
+    const fora = obter(
+      jogadores.find((j) => j !== daVez(estado, jogadores)),
+      "fora da vez",
+    );
+    assert.deepEqual(await agir(fora.cliente, partidaId, raiva), { ok: true });
+    for (const j of jogadores) {
+      const eventos = await j.escuta.esperarEventos(partidaId, seq + 1);
+      assert.ok(eventos.some((e) => e.tipo === "raiva" && e.jogador === fora.conta.id));
+    }
+    const log = await pool.query<{ usuario_id: string; tipo: string }>(
+      "SELECT usuario_id, tipo FROM acoes_partida WHERE partida_id = $1 AND seq = $2",
+      [partidaId, seq + 1],
+    );
+    assert.deepEqual(log.rows, [{ usuario_id: fora.conta.id, tipo: "raiva" }]);
+    const depois = (await verPartida(partidaId)).estado;
+    assert.deepEqual(depois.turno, estado.turno, "a vez segue igual");
+    assert.equal(codigo(await agir(fora.cliente, partidaId, raiva)), "ACAO_BLOQUEADA");
+  });
+
   test("ações simultâneas são serializadas, sem buraco no log", async () => {
     const { partidaId, jogadores } = await partidaEmJogo(3);
     const { estado } = await verPartida(partidaId);

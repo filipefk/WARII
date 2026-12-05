@@ -30,6 +30,7 @@ import { BaseAerea } from "./BaseAerea";
 import { UsoDaParte } from "./DefsDoJogo";
 import { ID_RELEVO_BASE } from "./BaseAerea";
 import { MarcadorTerritorio } from "./MarcadorTerritorio";
+import { BracoDaRaiva, ombroDaRaiva, type RaivaNoMapa, vooDaPeca } from "./Raiva";
 import { Caca3D, ID_VOLUME_CACA } from "./pecas";
 
 export interface TerritorioNoMapa {
@@ -108,6 +109,8 @@ interface Props {
   // Enquadra só estes territórios (com uma folga em volta), sem zoom nem arraste: o mapa da
   // janela de combate.
   foco?: readonly TerritorioId[] | null;
+  // "Raiva" em curso: o braço varre o tabuleiro, as peças voam e voltam e a tela treme.
+  raiva?: RaivaNoMapa | null;
 }
 
 // Proporção (largura / altura) do recorte de `foco`; quem usa dá a mesma proporção à área.
@@ -325,6 +328,7 @@ export function Tabuleiro({
   cantoInferiorEsquerdo,
   sobreAMesa,
   foco = null,
+  raiva = null,
 }: Props) {
   const { largura, altura, periodo } = geografia;
   const svgRef = useRef<SVGSVGElement>(null);
@@ -442,6 +446,7 @@ export function Tabuleiro({
   // No foco não há moldura: o recorte pode passar da borda do tabuleiro (Bering).
   const recorte = comFoco ? undefined : "url(#tabuleiro-moldura)";
   const vagas = POSICOES_BASES(largura, altura);
+  const ombro = ombroDaRaiva(largura, altura);
   const vagaDoAssento = vagasDasBases(bases.length);
   // Posição na tela da base de cada assento (índice em `bases`).
   const posicoes = vagaDoAssento.map((v): [number, number] => vagas[v] ?? [largura / 2, 40]);
@@ -459,7 +464,7 @@ export function Tabuleiro({
       ref={svgRef}
       viewBox={caixa ? caixa.join(" ") : `0 0 ${largura} ${altura}`}
       preserveAspectRatio="xMidYMid meet"
-      className="mapa block h-full w-full select-none"
+      className={`mapa block h-full w-full select-none ${raiva && !comFoco ? "raiva-tremor" : ""}`}
       onClick={clicar}
       role="img"
       aria-label={comFoco ? "Local do combate" : "Tabuleiro"}
@@ -674,11 +679,16 @@ export function Tabuleiro({
           const base = assento >= 0 ? (bases[assento] ?? null) : null;
           return (
             <BaseAerea
-              key={i}
+              key={raiva ? `${i}:${raiva.seq}` : i}
               x={x}
               y={y}
               dono={base?.dono ?? null}
               bombardeiros={base?.bombardeiros ?? 0}
+              voo={
+                raiva && !comFoco
+                  ? (chave, ponto) => vooDaPeca(chave, ponto, ombro, raiva.seq, 0.8)
+                  : undefined
+              }
             />
           );
         })}
@@ -692,7 +702,7 @@ export function Tabuleiro({
               const estado = territorio(te.id);
               return (
                 <MarcadorTerritorio
-                  key={te.id}
+                  key={raiva ? `${te.id}:${raiva.seq}` : te.id}
                   id={te.id}
                   ponto={geo.rotulo}
                   nome={te.nome}
@@ -701,6 +711,9 @@ export function Tabuleiro({
                   dono={estado.dono}
                   exercitos={estado.exercitos}
                   vago={destacarVagos && estado.dono === null}
+                  voo={
+                    raiva && !comFoco ? vooDaPeca(te.id, geo.rotulo, ombro, raiva.seq) : undefined
+                  }
                 />
               );
             })}
@@ -737,6 +750,7 @@ export function Tabuleiro({
           explosoes={explosoes}
         />
       )}
+      {raiva && !comFoco && <BracoDaRaiva key={raiva.seq} largura={largura} altura={altura} />}
       {sobreAMesa && !comFoco && (
         <foreignObject x={0} y={0} width={largura} height={altura}>
           <div className="pointer-events-none relative h-full w-full">{sobreAMesa}</div>

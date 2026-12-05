@@ -270,6 +270,33 @@ describe("rotas /api/admin", { skip: motivoSemBanco, concurrency: false }, () =>
     assert.equal((await pedir(admin.sessao, "GET", "/api/auth/eu")).statusCode, 200);
   });
 
+  test("zerar raivas: só na partida em andamento, vira ação do log", async () => {
+    const aguardando = await partidaComRobos(false);
+    assert.equal(
+      await codigoDoErro(
+        pedir(admin.sessao, "POST", `/api/admin/partidas/${aguardando}/raivas/zerar`),
+        409,
+      ),
+      "PARTIDA_NAO_EM_ANDAMENTO",
+    );
+    const emJogo = await partidaComRobos(true);
+    const comum = await criarContaAtiva(app, "comum@teste.local", "Comum");
+    assert.equal(
+      await codigoDoErro(
+        pedir(comum.sessao, "POST", `/api/admin/partidas/${emJogo}/raivas/zerar`),
+        403,
+      ),
+      "SOMENTE_ADMIN",
+    );
+    const r = await pedir(admin.sessao, "POST", `/api/admin/partidas/${emJogo}/raivas/zerar`);
+    assert.equal(r.statusCode, 204, r.body);
+    const log = await pool.query<{ usuario_id: string }>(
+      "SELECT usuario_id FROM acoes_partida WHERE partida_id = $1 AND tipo = 'zerarRaivas'",
+      [emJogo],
+    );
+    assert.deepEqual(log.rows, [{ usuario_id: admin.id }]);
+  });
+
   test("encerrar: a que aguarda é cancelada, a em andamento fica encerrada e para", async () => {
     const aguardando = await partidaComRobos(false);
     assert.equal(
