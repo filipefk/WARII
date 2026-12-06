@@ -1,11 +1,12 @@
 // Cliente HTTP da DadosIpApi (https://dados-ip-api.sitedoboca.com): login (JWT de 60 min, guardado
-// na memória e refeito ao receber 401) e as consultas de IP. Nunca lança: qualquer erro, tempo
-// esgotado ou resposta inesperada vira `null` e uma linha de aviso no log. Quem chama só deixa de
-// gravar os dados do IP.
+// na memória e refeito ao receber 401), as consultas de IP e a geração do segredo do webhook.
+// Nunca lança: qualquer erro, tempo esgotado ou resposta inesperada vira `{ ok: false, erro }`, com
+// o motivo em texto (vai para o log do servidor e para a janela de log do administrador).
 import type { FastifyBaseLogger } from "fastify";
 import { ehObjeto } from "./localizacao.js";
 
 const TEMPO_LIMITE_MS = 10_000;
+const TAMANHO_MENSAGEM = 300;
 
 export type StatusConsultaIp = "Pendente" | "Processando" | "Concluida" | "Falhou";
 
@@ -20,11 +21,18 @@ export interface ConsultaIp {
   resultado?: Record<string, unknown> | null;
 }
 
+export type Resposta<T> =
+  | { ok: true; valor: T }
+  // `semSegredo`: a API recusou a URL de webhook porque o usuário não tem segredo gerado.
+  | { ok: false; erro: string; semSegredo?: boolean };
+
 export interface ClienteDadosIp {
   // POST /consultaip. A resposta tem só `id` e `status`.
-  solicitarConsulta(ip: string, urlWebhook: string | null): Promise<ConsultaIp | null>;
+  solicitarConsulta(ip: string, urlWebhook: string | null): Promise<Resposta<ConsultaIp>>;
   // GET /consultaip/{id}, com o resultado.
-  buscarConsulta(id: string): Promise<ConsultaIp | null>;
+  buscarConsulta(id: string): Promise<Resposta<ConsultaIp>>;
+  // POST /usuario/segredo-webhook: gera um segredo novo (o anterior deixa de valer).
+  gerarSegredoWebhook(): Promise<Resposta<string>>;
 }
 
 export interface AcessoDadosIp {
@@ -38,10 +46,10 @@ const STATUS: readonly StatusConsultaIp[] = ["Pendente", "Processando", "Conclui
 // O id é um Guid (vai para a coluna uuid consulta_id).
 const FORMATO_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-// Confere o formato mínimo de uma consulta vinda da API.
 const ehStatus = (valor: unknown): valor is StatusConsultaIp =>
   STATUS.some((status) => status === valor);
 
+// Confere o formato mínimo de uma consulta vinda da API.
 export function lerConsulta(corpo: unknown): ConsultaIp | null {
   if (!ehObjeto(corpo)) return null;
   const { id, ip, status, erro, resultado } = corpo;
@@ -55,17 +63,56 @@ export function lerConsulta(corpo: unknown): ConsultaIp | null {
   };
 }
 
+const falha = (erro: string, semSegredo = false): Resposta<never> => ({
+  ok: false,
+  erro: erro.slice(0, TAMANHO_MENSAGEM),
+  ...(semSegredo && { semSegredo }),
+});
+
+// Mensagens do ResponseErro da API ({ mensagensDeErro: [...] }), ou o começo do corpo.
+async function mensagensDoErro(resposta: Response): Promise<string> {
+  const texto = await resposta.text().catch(() => "");
+  try {
+    const corpo: unknown = JSON.parse(texto);
+    if (ehObjeto(corpo) && Array.isArray(corpo.mensagensDeErro)) {
+      const mensagens = corpo.mensagensDeErro.filter((m) => typeof m === "string");
+      if (mensagens.length > 0) return mensagens.join("; ");
+    }
+  } catch {
+    // Não é JSON: usa o texto.
+  }
+  return texto.trim().slice(0, 150);
+}
+
+// Motivo de uma chamada que nem chegou a ter resposta.
+function motivoDaFalha(erro: unknown): string {
+  if (erro instanceof Error) {
+    if (erro.name === "TimeoutError") {
+      return `a DadosIpApi não respondeu em ${TEMPO_LIMITE_MS / 1000} s`;
+    }
+    const causa: unknown = "cause" in erro ? erro.cause : undefined;
+    const detalhe =
+      causa instanceof Error
+        ? `${"code" in causa && typeof causa.code === "string" ? `${causa.code}: ` : ""}${causa.message}`
+        : erro.message;
+    return `não foi possível chamar a DadosIpApi (${detalhe})`;
+  }
+  return "não foi possível chamar a DadosIpApi";
+}
+
+// Corpo do POST /usuario/segredo-webhook ({ segredo }).
+const lerSegredo = (corpo: unknown): string | null =>
+  ehObjeto(corpo) && typeof corpo.segredo === "string" && corpo.segredo !== ""
+    ? corpo.segredo
+    : null;
+
 export function criarClienteDadosIp(
   acesso: AcessoDadosIp,
   log: () => FastifyBaseLogger | undefined,
 ): ClienteDadosIp {
   let jwt: string | undefined;
 
-  function avisar(mensagem: string, dados: Record<string, unknown> = {}): void {
-    log()?.warn({ dadosIp: true, ...dados }, `DadosIpApi: ${mensagem}`);
-  }
-
-  async function chamar(
+  function chamar(
     metodo: "GET" | "POST",
     caminho: string,
     corpo?: unknown,
@@ -86,7 +133,15 @@ export function criarClienteDadosIp(
     });
   }
 
-  async function entrar(): Promise<boolean> {
+  // Erro de uma chamada: vai para o log do servidor e volta para quem chamou.
+  function registrar<T>(resposta: Resposta<T>, operacao: string): Resposta<T> {
+    if (!resposta.ok) {
+      log()?.warn({ dadosIp: true, operacao }, `DadosIpApi: ${resposta.erro}`);
+    }
+    return resposta;
+  }
+
+  async function entrar(): Promise<Resposta<true>> {
     const resposta = await chamar(
       "POST",
       "/login",
@@ -94,54 +149,71 @@ export function criarClienteDadosIp(
       false,
     );
     if (!resposta.ok) {
-      avisar("login recusado", { status: resposta.status });
-      return false;
+      const mensagens = await mensagensDoErro(resposta);
+      return falha(
+        `login recusado pela DadosIpApi (HTTP ${resposta.status}${mensagens ? `: ${mensagens}` : ""}); confira DADOS_IP_EMAIL, DADOS_IP_SENHA e DADOS_IP_APP_TOKEN`,
+      );
     }
     const corpo: unknown = await resposta.json();
     const tokens = ehObjeto(corpo) && ehObjeto(corpo.tokens) ? corpo.tokens : undefined;
     const token = tokens?.accessToken;
     if (typeof token !== "string" || token === "") {
-      avisar("login sem token");
-      return false;
+      return falha("o login na DadosIpApi não devolveu o token");
     }
     jwt = token;
-    return true;
+    return { ok: true, valor: true };
   }
 
   // Chamada autenticada: entra se ainda não entrou e, com 401, entra de novo e repete uma vez.
-  async function autenticada(
+  async function autenticada<T>(
     metodo: "GET" | "POST",
     caminho: string,
-    corpo?: unknown,
-  ): Promise<ConsultaIp | null> {
+    corpo: unknown,
+    ler: (corpo: unknown) => T | null,
+  ): Promise<Resposta<T>> {
+    const operacao = `${metodo} ${caminho.replace(/\/[0-9a-f-]{36}$/i, "/{id}")}`;
     try {
-      if (!jwt && !(await entrar())) return null;
+      if (!jwt) {
+        const login = await entrar();
+        if (!login.ok) return registrar(login, operacao);
+      }
       let resposta = await chamar(metodo, caminho, corpo);
       if (resposta.status === 401) {
         jwt = undefined;
-        if (!(await entrar())) return null;
+        const login = await entrar();
+        if (!login.ok) return registrar(login, operacao);
         resposta = await chamar(metodo, caminho, corpo);
       }
       if (!resposta.ok) {
-        avisar("resposta de erro", { metodo, caminho, status: resposta.status });
-        return null;
+        const mensagens = await mensagensDoErro(resposta);
+        return registrar(
+          falha(
+            `${operacao} respondeu HTTP ${resposta.status}${mensagens ? `: ${mensagens}` : ""}`,
+            resposta.status === 400 && /segredo/i.test(mensagens),
+          ),
+          operacao,
+        );
       }
-      const consulta = lerConsulta(await resposta.json());
-      if (!consulta) avisar("resposta em formato inesperado", { metodo, caminho });
-      return consulta;
+      const valor = ler(await resposta.json());
+      if (valor === null) {
+        return registrar(falha(`${operacao} devolveu uma resposta inesperada`), operacao);
+      }
+      return { ok: true, valor };
     } catch (erro) {
-      avisar("falha na chamada", { metodo, caminho, err: erro });
-      return null;
+      return registrar(falha(motivoDaFalha(erro)), operacao);
     }
   }
 
   return {
     solicitarConsulta: (ip, urlWebhook) =>
-      autenticada("POST", "/consultaip", {
-        ip,
-        atualizar: false,
-        ...(urlWebhook !== null && { urlWebhook }),
-      }),
-    buscarConsulta: (id) => autenticada("GET", `/consultaip/${encodeURIComponent(id)}`),
+      autenticada(
+        "POST",
+        "/consultaip",
+        { ip, atualizar: false, ...(urlWebhook !== null && { urlWebhook }) },
+        lerConsulta,
+      ),
+    buscarConsulta: (id) =>
+      autenticada("GET", `/consultaip/${encodeURIComponent(id)}`, undefined, lerConsulta),
+    gerarSegredoWebhook: () => autenticada("POST", "/usuario/segredo-webhook", {}, lerSegredo),
   };
 }

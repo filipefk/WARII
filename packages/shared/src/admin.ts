@@ -69,17 +69,39 @@ export interface LocalIpDto {
   longitude: number | null;
 }
 
+// Situação de um IP na execução do botão "Pesquisar IPs sem pesquisa":
+// esperando (na fila), pesquisando (consultando a API), gravado (dados salvos), aguardando (pedido
+// aceito, o resultado vem pelo webhook), ignorado (já pesquisado ou em pesquisa por outro pedido) e
+// erro (com o motivo em `erro`).
+export type SituacaoItemPesquisaIp =
+  "esperando" | "pesquisando" | "gravado" | "aguardando" | "ignorado" | "erro";
+
+export interface ItemPesquisaIpDto {
+  ip: string;
+  situacao: SituacaoItemPesquisaIp;
+  erro: string | null;
+  local: LocalIpDto | null;
+  // Última mudança de situação.
+  atualizadoEm: string;
+}
+
 // Pesquisa dos IPs sem pesquisa (GET /api/admin/ips/pesquisa e POST /api/admin/ips/pesquisar).
 export interface PesquisaIpsDto {
   // Falso sem DADOS_IP_URL no servidor: o botão fica desabilitado.
   habilitada: boolean;
   // IPs de log_usuarios, acessos_gravacoes e auditoria_seguranca ainda sem pesquisa.
   semPesquisa: number;
-  // Execução pedida pelo botão (a última, ou a que está rodando).
+  // Execução pedida pelo botão (a última, ou a que está rodando); nula se não houve nenhuma desde
+  // que o servidor subiu.
+  execucao: ExecucaoPesquisaIpsDto | null;
+}
+
+export interface ExecucaoPesquisaIpsDto {
   emAndamento: boolean;
-  total: number;
-  feitos: number;
-  gravados: number;
+  iniciadaEm: string;
+  terminadaEm: string | null;
+  // Um item por IP, na ordem da pesquisa.
+  itens: ItemPesquisaIpDto[];
 }
 
 // Log simples por jogador (GET /api/admin/usuarios/:id/log), do mais recente ao mais antigo.

@@ -346,7 +346,10 @@ export async function rotasDeAdmin(app: FastifyInstance): Promise<void> {
           );
         }
         const situacao = await situacaoDaPesquisa();
-        auditar(requisicao.log, "ips_pesquisa_manual", { adminId, total: situacao.total });
+        auditar(requisicao.log, "ips_pesquisa_manual", {
+          adminId,
+          total: situacao.execucao?.itens.length ?? 0,
+        });
         return situacao;
       },
       202,

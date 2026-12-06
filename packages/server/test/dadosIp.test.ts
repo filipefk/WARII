@@ -1,6 +1,6 @@
 // Pesquisa dos IPs na DadosIpApi (src/dadosIp/), com um cliente falso no lugar da API (sem rede):
-// localização, gravação ao criar registros, falhas que não afetam nada, webhook assinado e o botão
-// do administrador.
+// localização, gravação ao criar registros, falhas que não afetam nada, segredo do webhook gerado e
+// guardado pelo servidor, webhook assinado e o botão do administrador com o log da execução.
 import { motivoSemBanco } from "./ambiente.js";
 
 import assert from "node:assert/strict";
@@ -11,7 +11,7 @@ import type { ErroApi, PaginaAcessosNegadosDto, PesquisaIpsDto } from "@warii/sh
 import type { FastifyInstance } from "fastify";
 
 import type { ClienteDadosIp, ConsultaIp } from "../src/dadosIp/cliente.js";
-import { localizacaoDe } from "../src/dadosIp/localizacao.js";
+import { ehObjeto, localizacaoDe } from "../src/dadosIp/localizacao.js";
 import { definirConfiguracaoDadosIp } from "../src/dadosIp/pesquisa.js";
 import { assinaturaDoWebhook } from "../src/dadosIp/rotas.js";
 import { pool } from "../src/db/index.js";
@@ -58,37 +58,61 @@ describe("localização do IP", () => {
   });
 });
 
-// Cliente falso: guarda os IPs pedidos e responde conforme o modo.
-function clienteFalso(modo: "concluida" | "pendente" | "falha") {
+// Cliente falso: guarda os IPs pedidos e os segredos gerados e responde conforme o modo.
+// `semSegredoNaPrimeira` faz a primeira consulta ser recusada como se não houvesse segredo.
+function clienteFalso(
+  modo: "concluida" | "pendente" | "falha",
+  { semSegredoNaPrimeira = false } = {},
+) {
   const pedidos: string[] = [];
+  const segredos: string[] = [];
   const consultas = new Map<string, ConsultaIp>();
+  let recusarSemSegredo = semSegredoNaPrimeira;
   const cliente: ClienteDadosIp = {
     solicitarConsulta: async (ip) => {
       pedidos.push(ip);
-      if (modo === "falha") return null;
+      if (modo === "falha") {
+        return { ok: false, erro: "POST /consultaip respondeu HTTP 500: falhou" };
+      }
+      if (recusarSemSegredo) {
+        recusarSemSegredo = false;
+        return {
+          ok: false,
+          erro: "POST /consultaip respondeu HTTP 400: Gere o segredo",
+          semSegredo: true,
+        };
+      }
       const id = randomUUID();
-      const consulta: ConsultaIp = {
-        id,
-        ip,
-        status: "Concluida",
-        resultado: { ...RESULTADO, ip },
-      };
-      consultas.set(id, consulta);
-      return { id, status: modo === "concluida" ? "Concluida" : "Pendente" };
+      consultas.set(id, { id, ip, status: "Concluida", resultado: { ...RESULTADO, ip } });
+      return { ok: true, valor: { id, status: modo === "concluida" ? "Concluida" : "Pendente" } };
     },
-    buscarConsulta: async (id) => consultas.get(id) ?? null,
+    buscarConsulta: async (id) => {
+      const consulta = consultas.get(id);
+      return consulta ? { ok: true, valor: consulta } : { ok: false, erro: "inexistente" };
+    },
+    gerarSegredoWebhook: async () => {
+      const segredo = segredos.length === 0 ? SEGREDO : `${SEGREDO}-${segredos.length}`;
+      segredos.push(segredo);
+      return { ok: true, valor: segredo };
+    },
   };
-  return { cliente, pedidos, consultas };
+  return { cliente, pedidos, consultas, segredos };
 }
 
 function configurar(cliente: ClienteDadosIp, comWebhook = false) {
   definirConfiguracaoDadosIp({
     cliente,
-    segredoWebhook: SEGREDO,
     urlWebhook: comWebhook ? "https://warii.exemplo/api/dados-ip/webhook" : null,
     intervaloEntreIpsMs: 0,
     esperaSemWebhook: { intervaloMs: 5, maximoMs: 200 },
   });
+}
+
+async function segredoNoBanco(): Promise<string | undefined> {
+  const { rows } = await pool.query<{ valor: string }>(
+    "SELECT valor FROM configuracoes_servidor WHERE chave = 'dados_ip_segredo_webhook'",
+  );
+  return rows[0]?.valor;
 }
 
 async function linhaDoIp(ip: string) {
@@ -113,6 +137,9 @@ async function esperarAte(condicao: () => Promise<boolean>, limiteMs = 2_000): P
   }
 }
 
+const inserirAuditoria = (ip: string) =>
+  pool.query("INSERT INTO auditoria_seguranca (canal, codigo, ip) VALUES ('http', 'X', $1)", [ip]);
+
 describe("pesquisa dos IPs", { skip: motivoSemBanco, concurrency: false }, () => {
   let app: FastifyInstance;
   let admin: { id: string; sessao: string };
@@ -136,13 +163,10 @@ describe("pesquisa dos IPs", { skip: motivoSemBanco, concurrency: false }, () =>
 
   function enviarAviso(
     corpo: unknown,
-    { timestamp, segredo = SEGREDO } = {} as {
-      timestamp?: number;
-      segredo?: string;
-    },
+    { timestamp, segredo = SEGREDO }: { timestamp?: number; segredo?: string } = {},
   ) {
     const bruto = Buffer.from(JSON.stringify(corpo));
-    const ts = String(timestamp ?? Math.floor(Date.now() / 1000));
+    const ts = String(Math.floor(timestamp ?? Date.now() / 1000));
     return app.inject({
       method: "POST",
       url: "/api/dados-ip/webhook",
@@ -151,6 +175,8 @@ describe("pesquisa dos IPs", { skip: motivoSemBanco, concurrency: false }, () =>
         "content-type": "application/json; charset=utf-8",
         "x-dadosip-timestamp": ts,
         "x-dadosip-assinatura": `sha256=${assinaturaDoWebhook(segredo, ts, bruto)}`,
+        ...(ehObjeto(corpo) &&
+          typeof corpo.id === "string" && { "x-dadosip-id-consulta": corpo.id }),
       },
       payload: bruto,
     });
@@ -159,8 +185,22 @@ describe("pesquisa dos IPs", { skip: motivoSemBanco, concurrency: false }, () =>
   const pedir = (metodo: "GET" | "POST", url: string) =>
     requisitar(app, { metodo, url, sessao: admin.sessao, ip: ipNovo() });
 
+  const situacao = async () =>
+    (await pedir("GET", "/api/admin/ips/pesquisa")).json<PesquisaIpsDto>();
+
+  const itemDe = async (ip: string) => (await situacao()).execucao?.itens.find((i) => i.ip === ip);
+
+  async function esperarFimDoBotao(): Promise<PesquisaIpsDto> {
+    let atual = await situacao();
+    await esperarAte(async () => {
+      atual = await situacao();
+      return atual.execucao?.emAndamento === false;
+    });
+    return atual;
+  }
+
   test("acesso negado grava a localização do IP", async () => {
-    const { cliente, pedidos } = clienteFalso("concluida");
+    const { cliente, pedidos, segredos } = clienteFalso("concluida");
     configurar(cliente);
     const resposta = await negarAcesso("203.0.113.7");
     assert.equal(resposta.statusCode, 401);
@@ -170,6 +210,8 @@ describe("pesquisa dos IPs", { skip: motivoSemBanco, concurrency: false }, () =>
     assert.equal(linha?.pais, "BR");
     assert.equal(linha?.latitude, -30.03);
     assert.deepEqual(pedidos, ["203.0.113.7"]);
+    // Sem webhook, nenhum segredo é gerado.
+    assert.equal(segredos.length, 0);
 
     const pagina = await requisitar(app, { url: "/api/admin/seguranca", sessao: admin.sessao });
     const negado = pagina.json<PaginaAcessosNegadosDto>().linhas[0];
@@ -206,28 +248,64 @@ describe("pesquisa dos IPs", { skip: motivoSemBanco, concurrency: false }, () =>
   });
 
   test("cliente que lança não derruba o login", async () => {
-    configurar({
-      solicitarConsulta: () => Promise.reject(new Error("fora do ar")),
-      buscarConsulta: () => Promise.reject(new Error("fora do ar")),
-    });
+    configurar(
+      {
+        solicitarConsulta: () => Promise.reject(new Error("fora do ar")),
+        buscarConsulta: () => Promise.reject(new Error("fora do ar")),
+        gerarSegredoWebhook: () => Promise.reject(new Error("fora do ar")),
+      },
+      true,
+    );
     const conta = await criarContaAtiva(app, "outro@teste.local", "Outro");
     assert.ok(conta.sessao);
   });
 
   describe("webhook", () => {
-    test("aviso assinado grava o resultado", async () => {
-      const { cliente, consultas } = clienteFalso("pendente");
+    test("o segredo é gerado na API, guardado e confere o aviso", async () => {
+      const { cliente, consultas, segredos } = clienteFalso("pendente");
       configurar(cliente, true);
       await negarAcesso("203.0.113.20");
       await esperarAte(async () => Boolean((await linhaDoIp("203.0.113.20"))?.consulta_id));
       const linha = await linhaDoIp("203.0.113.20");
       assert.equal(linha?.situacao, "pendente");
-      const consulta = consultas.get(linha?.consulta_id ?? "");
-      assert.ok(consulta);
+      assert.deepEqual(segredos, [SEGREDO]);
+      assert.equal(await segredoNoBanco(), SEGREDO);
 
-      const resposta = await enviarAviso(consulta);
+      const resposta = await enviarAviso(consultas.get(linha?.consulta_id ?? ""));
       assert.equal(resposta.statusCode, 204, resposta.body);
       assert.equal((await linhaDoIp("203.0.113.20"))?.cidade, "Porto Alegre");
+
+      // A próxima consulta usa o segredo guardado, sem gerar outro.
+      await negarAcesso("203.0.113.22");
+      await esperarAte(async () => Boolean((await linhaDoIp("203.0.113.22"))?.consulta_id));
+      assert.equal(segredos.length, 1);
+    });
+
+    test("API sem segredo: gera outro e repete a consulta", async () => {
+      const { cliente, pedidos, segredos } = clienteFalso("pendente", {
+        semSegredoNaPrimeira: true,
+      });
+      configurar(cliente, true);
+      await negarAcesso("203.0.113.30");
+      await esperarAte(async () => Boolean((await linhaDoIp("203.0.113.30"))?.consulta_id));
+      assert.equal(segredos.length, 2);
+      assert.equal(pedidos.length, 2);
+      assert.equal(await segredoNoBanco(), segredos[1]);
+    });
+
+    test("aviso nosso com outro segredo: descarta o guardado e busca pelo GET", async () => {
+      const { cliente, consultas } = clienteFalso("pendente");
+      configurar(cliente, true);
+      await negarAcesso("203.0.113.31");
+      await esperarAte(async () => Boolean((await linhaDoIp("203.0.113.31"))?.consulta_id));
+      const consulta = consultas.get((await linhaDoIp("203.0.113.31"))?.consulta_id ?? "");
+
+      const resposta = await enviarAviso(consulta, { segredo: "whsec_gerado-em-outro-lugar" });
+      assert.equal(resposta.statusCode, 401);
+      await esperarAte(async () => (await linhaDoIp("203.0.113.31"))?.situacao === "concluida");
+      // O guardado foi descartado (o 401 do aviso vira uma linha de auditoria, cuja pesquisa pode
+      // já ter gerado outro).
+      assert.notEqual(await segredoNoBanco(), SEGREDO);
     });
 
     test("assinatura errada ou timestamp antigo: 401 sem gravar", async () => {
@@ -237,16 +315,26 @@ describe("pesquisa dos IPs", { skip: motivoSemBanco, concurrency: false }, () =>
       await esperarAte(async () => Boolean((await linhaDoIp("203.0.113.21"))?.consulta_id));
       const consulta = consultas.get((await linhaDoIp("203.0.113.21"))?.consulta_id ?? "");
 
-      const errada = await enviarAviso(consulta, { segredo: "whsec_outro-segredo-qualquer" });
+      // Corpo forjado com um id que não é nosso: nada é recuperado.
+      const errada = await enviarAviso(
+        { ...consulta, id: randomUUID() },
+        { segredo: "whsec_outro-segredo-qualquer" },
+      );
       assert.equal(errada.statusCode, 401);
       assert.equal(errada.json<ErroApi>().codigo, "WEBHOOK_INVALIDO");
       const antiga = await enviarAviso(consulta, { timestamp: Date.now() / 1000 - 3600 });
       assert.equal(antiga.statusCode, 401);
+      await new Promise((r) => setTimeout(r, 50));
       assert.equal((await linhaDoIp("203.0.113.21"))?.situacao, "pendente");
+      assert.equal(await segredoNoBanco(), SEGREDO);
     });
 
     test("consulta desconhecida: 204 sem gravar nada", async () => {
-      configurar(clienteFalso("pendente").cliente, true);
+      const { cliente } = clienteFalso("pendente");
+      configurar(cliente, true);
+      // Gera o segredo com uma consulta.
+      await negarAcesso("203.0.113.40");
+      await esperarAte(async () => (await segredoNoBanco()) !== undefined);
       const resposta = await enviarAviso({
         id: randomUUID(),
         ip: "203.0.113.99",
@@ -265,38 +353,61 @@ describe("pesquisa dos IPs", { skip: motivoSemBanco, concurrency: false }, () =>
 
   describe("botão do administrador", () => {
     test("desligado: 409 e habilitada falsa", async () => {
-      const situacao = await pedir("GET", "/api/admin/ips/pesquisa");
-      assert.equal(situacao.json<PesquisaIpsDto>().habilitada, false);
+      assert.equal((await situacao()).habilitada, false);
       const resposta = await pedir("POST", "/api/admin/ips/pesquisar");
       assert.equal(resposta.statusCode, 409);
       assert.equal(resposta.json<ErroApi>().codigo, "PESQUISA_IP_DESLIGADA");
     });
 
-    test("pesquisa os IPs antigos sem pesquisa", async () => {
+    test("pesquisa os IPs antigos sem pesquisa, com o log de cada um", async () => {
       // Registros gravados sem passar pelo aviso (como os de antes do recurso).
-      await pool.query(
-        "INSERT INTO auditoria_seguranca (canal, codigo, ip) VALUES ('http', 'X', '192.0.2.1'), ('http', 'X', '192.0.2.1'), ('http', 'X', '192.0.2.2')",
-      );
+      await inserirAuditoria("192.0.2.1");
+      await inserirAuditoria("192.0.2.1");
+      await inserirAuditoria("192.0.2.2");
       const { cliente, pedidos } = clienteFalso("concluida");
       configurar(cliente);
 
-      const antes = (await pedir("GET", "/api/admin/ips/pesquisa")).json<PesquisaIpsDto>();
       // Os dois IPs da auditoria e o do login do administrador.
-      assert.equal(antes.semPesquisa, 3);
+      assert.equal((await situacao()).semPesquisa, 3);
 
       const resposta = await pedir("POST", "/api/admin/ips/pesquisar");
       assert.equal(resposta.statusCode, 202, resposta.body);
-      assert.equal(resposta.json<PesquisaIpsDto>().total, 3);
+      assert.equal(resposta.json<PesquisaIpsDto>().execucao?.itens.length, 3);
 
-      let depois = antes;
-      await esperarAte(async () => {
-        depois = (await pedir("GET", "/api/admin/ips/pesquisa")).json<PesquisaIpsDto>();
-        return !depois.emAndamento;
-      });
-      assert.equal(depois.feitos, 3);
-      assert.equal(depois.gravados, 3);
+      const depois = await esperarFimDoBotao();
+      const itens = depois.execucao?.itens ?? [];
+      assert.deepEqual(
+        itens.map((i) => i.situacao),
+        ["gravado", "gravado", "gravado"],
+      );
+      assert.equal(itens[0]?.local?.cidade, "Porto Alegre");
       assert.equal(depois.semPesquisa, 0);
       assert.equal(pedidos.length, 3);
+    });
+
+    test("o log mostra o motivo do erro", async () => {
+      await inserirAuditoria("192.0.2.5");
+      configurar(clienteFalso("falha").cliente);
+      await pedir("POST", "/api/admin/ips/pesquisar");
+      const depois = await esperarFimDoBotao();
+      const item = depois.execucao?.itens.find((i) => i.ip === "192.0.2.5");
+      assert.equal(item?.situacao, "erro");
+      assert.match(item?.erro ?? "", /HTTP 500/);
+      // Continua sem pesquisa (este e o do login do administrador).
+      assert.equal(depois.semPesquisa, 2);
+    });
+
+    test("com webhook, o item fica aguardando até o aviso", async () => {
+      await inserirAuditoria("192.0.2.6");
+      const { cliente, consultas } = clienteFalso("pendente");
+      configurar(cliente, true);
+      await pedir("POST", "/api/admin/ips/pesquisar");
+      await esperarAte(async () => (await itemDe("192.0.2.6"))?.situacao === "aguardando");
+      const consulta = consultas.get((await linhaDoIp("192.0.2.6"))?.consulta_id ?? "");
+      assert.equal((await enviarAviso(consulta)).statusCode, 204);
+      const item = await itemDe("192.0.2.6");
+      assert.equal(item?.situacao, "gravado");
+      assert.equal(item?.local?.cidade, "Porto Alegre");
     });
   });
 });

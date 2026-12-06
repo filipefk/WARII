@@ -68,7 +68,8 @@ const esquema = z
     // Token (Bearer) que libera GET /api/metricas. Sem ele, a rota não existe (404).
     METRICAS_TOKEN: z.string().min(32, "deve ter pelo menos 32 caracteres").optional(),
     // Pesquisa dos IPs na DadosIpApi (dadosIp/). Sem DADOS_IP_URL o recurso fica desligado; com ela,
-    // as outras quatro são obrigatórias.
+    // as outras três são obrigatórias. O segredo do webhook o servidor gera sozinho na API e guarda
+    // no banco (dadosIp/segredo.ts).
     DADOS_IP_URL: z
       .url({ protocol: /^https?$/, error: "deve ser uma URL http:// ou https://" })
       .transform((valor) => valor.replace(/\/+$/, ""))
@@ -76,17 +77,10 @@ const esquema = z
     DADOS_IP_APP_TOKEN: z.string().min(1).optional(),
     DADOS_IP_EMAIL: z.string().min(1).optional(),
     DADOS_IP_SENHA: z.string().min(1).optional(),
-    // Segredo do webhook (POST /usuario/segredo-webhook da DadosIpApi, "whsec_...").
-    DADOS_IP_WEBHOOK_SEGREDO: z.string().min(16, "deve ter pelo menos 16 caracteres").optional(),
   })
   .superRefine((valores, contexto) => {
     if (valores.DADOS_IP_URL === undefined) return;
-    for (const nome of [
-      "DADOS_IP_APP_TOKEN",
-      "DADOS_IP_EMAIL",
-      "DADOS_IP_SENHA",
-      "DADOS_IP_WEBHOOK_SEGREDO",
-    ] as const) {
+    for (const nome of ["DADOS_IP_APP_TOKEN", "DADOS_IP_EMAIL", "DADOS_IP_SENHA"] as const) {
       if (valores[nome] === undefined) {
         contexto.addIssue({
           code: "custom",

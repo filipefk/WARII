@@ -344,6 +344,14 @@ export const auditoriaSeguranca = pgTable(
   ],
 );
 
+// Valores que o próprio servidor gera e guarda (chave → valor), como o segredo do webhook da
+// DadosIpApi (dadosIp/segredo.ts).
+export const configuracoesServidor = pgTable("configuracoes_servidor", {
+  chave: text("chave").primaryKey(),
+  valor: text("valor").notNull(),
+  atualizadoEm: instante("atualizado_em").notNull().defaultNow(),
+});
+
 export const SITUACOES_PESQUISA_IP = ["pendente", "concluida"] as const;
 export type SituacaoPesquisaIp = (typeof SITUACOES_PESQUISA_IP)[number];
 
