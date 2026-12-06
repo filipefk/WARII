@@ -10,6 +10,7 @@ import type {
   PaginaAcessosNegadosDto,
   PaginaLogUsuariosDto,
   PartidaAdminDto,
+  PesquisaIpsDto,
   UsuarioAdminDto,
 } from "@warii/shared";
 import { requisitar } from "./cliente";
@@ -55,6 +56,11 @@ export const apiAdmin = {
         ? `/admin/seguranca/usuarios?antes=${encodeURIComponent(antes)}`
         : "/admin/seguranca/usuarios",
     ),
+  situacaoDaPesquisaIps: () => requisitar<PesquisaIpsDto>("GET", "/admin/ips/pesquisa"),
+  pesquisarIps: () => requisitar<PesquisaIpsDto>("POST", "/admin/ips/pesquisar"),
+  pesquisaDoIp: (ip: string) =>
+    requisitar<Record<string, unknown>>("GET", `/admin/ips/${encodeURIComponent(ip)}`),
+
   listarAcessosAsGravacoes: (antes?: string) =>
     requisitar<PaginaAcessosGravacoesDto>(
       "GET",

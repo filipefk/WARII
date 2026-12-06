@@ -2,6 +2,7 @@
 // e qualquer pessoa, mesmo sem login, assiste pelo link /tabuleiro/:id (rota pública
 // GET /api/gravacoes/:id). A reprodução é a visão de quem gravou, ação por ação, sem os tempos.
 import type { Evento, VisaoPartida } from "@warii/engine";
+import type { LocalIpDto } from "./admin.js";
 import type { VersaoAvatar } from "./avatar.js";
 import type { StatusPartida } from "./partidas.js";
 import { z } from "zod";
@@ -40,6 +41,7 @@ export interface GravacaoAdminDto extends GravacaoDto {
 // Acessos a uma gravação (GET /api/admin/gravacoes/:id/acessos), do mais recente ao mais antigo.
 export interface AcessoGravacaoDto {
   ip: string;
+  local: LocalIpDto | null;
   criadoEm: string;
 }
 

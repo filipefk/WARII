@@ -16,6 +16,11 @@ import { z } from "zod";
 import { auditar } from "../auditoria.js";
 import { FORMATO_CURSOR, listarAcessosNegados } from "../auditoriaSeguranca.js";
 import { ErroDeConta, gerarLinkSenhaPorId } from "../auth/contas.js";
+import {
+  iniciarPesquisaDosSemPesquisa,
+  obterPesquisaDoIp,
+  situacaoDaPesquisa,
+} from "../dadosIp/pesquisa.js";
 import { exigirAdmin, exigirSessao, sessaoDa } from "../auth/plugin.js";
 import { responderEntradaInvalida, responderErro } from "../erros.js";
 import {
@@ -56,6 +61,7 @@ const LIMITE_ESCRITA = { max: 60, timeWindow: "1 minute" };
 const ParametroUsuario = z.object({ id: esquemaIdUsuario });
 const ParametroPartida = z.object({ id: esquemaIdPartida });
 const ParametroGravacao = z.object({ id: esquemaIdGravacao });
+const ParametroIp = z.object({ ip: z.string().min(1).max(100) });
 // Cursor das listas da aba Segurança: o `proximo` da página anterior.
 const ConsultaSeguranca = z.object({
   antes: z.string().regex(FORMATO_CURSOR, "instante inválido").optional(),
@@ -87,6 +93,7 @@ const MENSAGEM_INEXISTENTE = {
   USUARIO: "usuário inexistente",
   PARTIDA: "partida inexistente",
   GRAVACAO: "gravação inexistente",
+  IP: "IP sem pesquisa",
 } as const;
 
 const inexistente = (resposta: FastifyReply, oque: keyof typeof MENSAGEM_INEXISTENTE) =>
@@ -316,5 +323,42 @@ export async function rotasDeAdmin(app: FastifyInstance): Promise<void> {
     const consulta = ConsultaSeguranca.safeParse(requisicao.query);
     if (!consulta.success) return responderEntradaInvalida(resposta, consulta.error);
     return responder(resposta, () => listarAcessosDeTodasAsGravacoes(consulta.data.antes));
+  });
+
+  // ---- Pesquisa dos IPs (DadosIpApi) ----
+
+  // Quantos IPs estão sem pesquisa e o progresso da execução pedida pelo botão.
+  app.get("/ips/pesquisa", leitura, async (_requisicao, resposta) =>
+    responder(resposta, () => situacaoDaPesquisa()),
+  );
+
+  // Pesquisa em segundo plano os IPs sem pesquisa (uma execução por vez).
+  app.post("/ips/pesquisar", escrita, async (requisicao, resposta) => {
+    const adminId = sessaoDa(requisicao).usuario.id;
+    return responder(
+      resposta,
+      async () => {
+        if (!(await iniciarPesquisaDosSemPesquisa())) {
+          throw new ErroDeAdmin(
+            409,
+            "PESQUISA_IP_DESLIGADA",
+            "a pesquisa de IPs não está configurada no servidor",
+          );
+        }
+        const situacao = await situacaoDaPesquisa();
+        auditar(requisicao.log, "ips_pesquisa_manual", { adminId, total: situacao.total });
+        return situacao;
+      },
+      202,
+    );
+  });
+
+  // Resultado completo da pesquisa de um IP.
+  app.get("/ips/:ip", leitura, async (requisicao, resposta) => {
+    const params = ParametroIp.safeParse(requisicao.params);
+    if (!params.success) return inexistente(resposta, "IP");
+    const pesquisa = await obterPesquisaDoIp(params.data.ip);
+    if (!pesquisa) return inexistente(resposta, "IP");
+    return pesquisa;
   });
 }

@@ -60,6 +60,28 @@ export interface PartidaAdminDto {
   encerradaEm: string | null;
 }
 
+// Localização de um IP pesquisada na DadosIpApi (tabela ips_pesquisados). Nula quando o IP ainda
+// não tem pesquisa (ou a pesquisa está em curso). Coordenadas nulas: sem "Ver no Google Maps".
+export interface LocalIpDto {
+  cidade: string | null;
+  pais: string | null;
+  latitude: number | null;
+  longitude: number | null;
+}
+
+// Pesquisa dos IPs sem pesquisa (GET /api/admin/ips/pesquisa e POST /api/admin/ips/pesquisar).
+export interface PesquisaIpsDto {
+  // Falso sem DADOS_IP_URL no servidor: o botão fica desabilitado.
+  habilitada: boolean;
+  // IPs de log_usuarios, acessos_gravacoes e auditoria_seguranca ainda sem pesquisa.
+  semPesquisa: number;
+  // Execução pedida pelo botão (a última, ou a que está rodando).
+  emAndamento: boolean;
+  total: number;
+  feitos: number;
+  gravados: number;
+}
+
 // Log simples por jogador (GET /api/admin/usuarios/:id/log), do mais recente ao mais antigo.
 // login: entrou no jogo (login ou link de senha); partida_criada: criou a partida;
 // partida_iniciada: jogou (a partida começou com ele na mesa). `partida.id` é nulo se a partida
@@ -73,6 +95,7 @@ export interface LogUsuarioDto {
   partida: { id: string | null; nome: string } | null;
   adversarios: { nome: string; robo: boolean }[];
   ip: string | null;
+  local: LocalIpDto | null;
 }
 
 // Log de todos os jogadores (GET /api/admin/seguranca/usuarios?antes=<iso>, aba Segurança), do
@@ -99,6 +122,7 @@ export interface AcessoNegadoDto {
   codigo: string;
   usuario: { id: string | null; nome: string } | null;
   ip: string | null;
+  local: LocalIpDto | null;
   metodo: string | null;
   // Caminho da requisição ou, no socket, o nome do evento.
   caminho: string | null;

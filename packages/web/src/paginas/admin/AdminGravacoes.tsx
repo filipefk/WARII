@@ -15,6 +15,7 @@ import { Aviso, Botao, Carregando, Cartao } from "../../componentes/basicos";
 import { Confirmar } from "../../componentes/JanelaPopup";
 import { Modal } from "../../componentes/Modal";
 import { formatoData } from "./Admin";
+import { IpComLocal } from "./LocalDoIp";
 
 const plural = (n: number) => `${n} ${n === 1 ? "jogada" : "jogadas"}`;
 const pluralAcessos = (n: number) => `${n} ${n === 1 ? "acesso" : "acessos"}`;
@@ -58,7 +59,7 @@ function AcessosDaGravacao({
                 <span className="dica w-32 shrink-0 tabular-nums">
                   {formatoData.format(new Date(a.criadoEm))}
                 </span>
-                <span className="tabular-nums">IP {a.ip}</span>
+                <IpComLocal ip={a.ip} local={a.local} rotulo="IP " />
               </li>
             ))}
           </ul>

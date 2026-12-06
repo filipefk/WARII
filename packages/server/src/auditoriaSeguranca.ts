@@ -5,8 +5,10 @@
 import type { AcessoNegadoDto, PaginaAcessosNegadosDto } from "@warii/shared";
 import { type AnyColumn, desc, type SQL, sql } from "drizzle-orm";
 import type { FastifyBaseLogger } from "fastify";
+import { colunasDoLocal, juntarLocal, localDaLinha } from "./dadosIp/local.js";
+import { avisarIpNovo } from "./dadosIp/pesquisa.js";
 import { db } from "./db/index.js";
-import { auditoriaSeguranca, type CanalAuditoria, usuarios } from "./db/schema.js";
+import { auditoriaSeguranca, type CanalAuditoria, ipsPesquisados, usuarios } from "./db/schema.js";
 
 export const LINHAS_POR_PAGINA_SEGURANCA = 200;
 
@@ -73,6 +75,7 @@ export async function registrarAcessoNegado(
       userAgent: cortar(dados.userAgent),
       detalhes: cortar(dados.detalhes),
     });
+    avisarIpNovo(cortar(dados.ip));
   } catch (erro) {
     log.warn({ err: erro, codigo: dados.codigo }, "falha ao gravar a auditoria de segurança");
   }
@@ -82,13 +85,18 @@ export async function registrarAcessoNegado(
 // da página anterior).
 export async function listarAcessosNegados(antes?: string): Promise<PaginaAcessosNegadosDto> {
   const linhas = await db
-    .select({ linha: auditoriaSeguranca, cursor: textoDoCursor(auditoriaSeguranca.criadoEm) })
+    .select({
+      linha: auditoriaSeguranca,
+      cursor: textoDoCursor(auditoriaSeguranca.criadoEm),
+      ...colunasDoLocal,
+    })
     .from(auditoriaSeguranca)
+    .leftJoin(ipsPesquisados, juntarLocal(auditoriaSeguranca.ip))
     .where(antesDoCursor(auditoriaSeguranca.criadoEm, antes))
     .orderBy(desc(auditoriaSeguranca.criadoEm))
     .limit(LINHAS_POR_PAGINA_SEGURANCA + 1);
   const { pagina, proximo } = paginar(linhas);
-  const dtos: AcessoNegadoDto[] = pagina.map(({ linha: l }) => ({
+  const dtos: AcessoNegadoDto[] = pagina.map(({ linha: l, ...local }) => ({
     id: l.id,
     canal: l.canal,
     status: l.status,
@@ -98,6 +106,7 @@ export async function listarAcessosNegados(antes?: string): Promise<PaginaAcesso
         ? null
         : { id: l.usuarioId, nome: l.usuarioNome ?? "(conta apagada)" },
     ip: l.ip,
+    local: localDaLinha(local),
     metodo: l.metodo,
     caminho: l.caminho,
     userAgent: l.userAgent,

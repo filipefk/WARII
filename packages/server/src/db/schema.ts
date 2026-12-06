@@ -9,6 +9,7 @@ import {
   boolean,
   check,
   customType,
+  doublePrecision,
   index,
   integer,
   jsonb,
@@ -340,5 +341,34 @@ export const auditoriaSeguranca = pgTable(
   (tabela) => [
     index("auditoria_seguranca_criado_idx").on(tabela.criadoEm),
     check("auditoria_seguranca_canal_check", sql`${tabela.canal} in ('http', 'socket')`),
+  ],
+);
+
+export const SITUACOES_PESQUISA_IP = ["pendente", "concluida"] as const;
+export type SituacaoPesquisaIp = (typeof SITUACOES_PESQUISA_IP)[number];
+
+// Dados públicos de cada IP das tabelas log_usuarios, acessos_gravacoes e auditoria_seguranca,
+// pesquisados na DadosIpApi (dadosIp/). Uma linha por IP, com o texto exato gravado nessas tabelas
+// (o join é por ele). Só existe enquanto a pesquisa está em curso (`pendente`) ou depois que deu
+// certo (`concluida`); uma falha apaga a linha e o IP volta a ficar sem pesquisa.
+export const ipsPesquisados = pgTable(
+  "ips_pesquisados",
+  {
+    ip: text("ip").primaryKey(),
+    situacao: text("situacao", { enum: SITUACOES_PESQUISA_IP }).notNull(),
+    // Id da consulta na DadosIpApi: o webhook e o GET da consulta acham a linha por ele.
+    consultaId: uuid("consulta_id"),
+    solicitadoEm: instante("solicitado_em").notNull().defaultNow(),
+    concluidoEm: instante("concluido_em"),
+    cidade: text("cidade"),
+    pais: text("pais"),
+    latitude: doublePrecision("latitude"),
+    longitude: doublePrecision("longitude"),
+    // O `resultado` completo da consulta (ResponseDadosIp da DadosIpApi).
+    pesquisaIp: jsonb("pesquisa_ip").$type<Record<string, unknown>>(),
+  },
+  (tabela) => [
+    index("ips_pesquisados_consulta_idx").on(tabela.consultaId),
+    check("ips_pesquisados_situacao_check", sql`${tabela.situacao} in ('pendente', 'concluida')`),
   ],
 );

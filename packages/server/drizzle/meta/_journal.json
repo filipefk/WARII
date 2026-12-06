@@ -78,6 +78,13 @@
       "when": 1796472208317,
       "tag": "0010_seguranca",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1796552274109,
+      "tag": "0011_ips_pesquisados",
+      "breakpoints": true
     }
   ]
 }

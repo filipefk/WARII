@@ -1,13 +1,20 @@
 // Aba Segurança: acessos negados (respostas 401/403/429 da API e recusas de conexão e de sessão do
 // socket), log de todos os jogadores (entradas, partidas criadas e jogadas) e acessos às gravações
 // pelo link público (um por IP a cada 5 h), do mais recente ao mais antigo, em páginas ("Carregar mais").
-import type { AcessoGravacaoAdminDto, AcessoNegadoDto, LogUsuarioAdminDto } from "@warii/shared";
+import type {
+  AcessoGravacaoAdminDto,
+  AcessoNegadoDto,
+  LogUsuarioAdminDto,
+  PesquisaIpsDto,
+} from "@warii/shared";
 import { type ComponentType, useCallback, useEffect, useState } from "react";
 import { apiAdmin } from "../../api/admin";
 import { mensagemDoErro } from "../../api/cliente";
 import { Aviso, Botao, Carregando, Cartao } from "../../componentes/basicos";
+import { Confirmar } from "../../componentes/JanelaPopup";
 import { Abas } from "../../componentes/Modal";
 import { formatoData } from "./Admin";
+import { IpComLocal } from "./LocalDoIp";
 import { descreverLog, ROTULO_LOG } from "./LogDoUsuario";
 
 type Lista = "negados" | "usuarios" | "gravacoes";
@@ -139,7 +146,9 @@ function LinhaNegado({ acesso }: { acesso: AcessoNegadoDto }) {
       <td className={celula}>
         {acesso.usuario ? acesso.usuario.nome : <span className="text-muted">—</span>}
       </td>
-      <td className={`${celula} whitespace-nowrap tabular-nums`}>{acesso.ip ?? "—"}</td>
+      <td className={celula}>
+        <IpComLocal ip={acesso.ip} local={acesso.local} />
+      </td>
       <td className={`${celula} break-all`} title={acesso.userAgent ?? undefined}>
         {acesso.canal === "socket" ? (
           <span className="text-muted">socket · </span>
@@ -159,7 +168,9 @@ function LinhaGravacao({ acesso }: { acesso: AcessoGravacaoAdminDto }) {
       {data(acesso.criadoEm)}
       <td className={celula}>{acesso.partida.nome}</td>
       <td className={celula}>{acesso.gravador.nome}</td>
-      <td className={`${celula} whitespace-nowrap tabular-nums`}>{acesso.ip}</td>
+      <td className={celula}>
+        <IpComLocal ip={acesso.ip} local={acesso.local} />
+      </td>
       <td className={celula}>
         <a className="link" href={acesso.gravacao.url} target="_blank" rel="noreferrer">
           Assistir
@@ -176,7 +187,11 @@ function LinhaLogUsuario({ acesso: linha }: { acesso: LogUsuarioAdminDto }) {
       <td className={celula}>{linha.usuario.nome}</td>
       <td className={`${celula} whitespace-nowrap`}>{ROTULO_LOG[linha.tipo]}</td>
       <td className={linha.tipo === "login" ? `${celula} text-muted` : celula}>
-        {descreverLog(linha)}
+        {linha.tipo === "login" ? (
+          <IpComLocal ip={linha.ip} local={linha.local} rotulo="IP " />
+        ) : (
+          descreverLog(linha)
+        )}
       </td>
     </tr>
   );
@@ -200,7 +215,7 @@ function AcessosNegados() {
   return (
     <TabelaEmPaginas
       estado={estado}
-      dica="Respostas 401, 403 e 429 da API e recusas de conexão e de sessão do socket. Passe o mouse no caminho para ver o navegador."
+      dica="Respostas 401, 403 e 429 da API e recusas de conexão e de sessão do socket. Passe o mouse no caminho para ver o navegador; clique num IP já pesquisado para ver o resultado completo."
       vazia="Nenhum acesso negado."
       colunas={["Data", "Recusa", "Usuário", "IP", "Caminho", "Detalhes"]}
       Linha={LinhaNegado}
@@ -221,10 +236,90 @@ function AcessosAsGravacoes() {
   );
 }
 
+const INTERVALO_PROGRESSO_MS = 3_000;
+
+// Botão que pesquisa na DadosIpApi os IPs do banco ainda sem pesquisa (em segundo plano, no
+// servidor), com o progresso enquanto roda.
+function PesquisaDosIps() {
+  const [situacao, setSituacao] = useState<PesquisaIpsDto | null>(null);
+  const [erro, setErro] = useState<string | null>(null);
+  const [confirmando, setConfirmando] = useState(false);
+  // Esta tela pediu ou viu a execução: mostra o resultado quando ela termina.
+  const [acompanhou, setAcompanhou] = useState(false);
+
+  const atualizar = useCallback(() => {
+    apiAdmin
+      .situacaoDaPesquisaIps()
+      .then((s) => {
+        setSituacao(s);
+        setErro(null);
+        if (s.emAndamento) setAcompanhou(true);
+      })
+      .catch((falha: unknown) => setErro(mensagemDoErro(falha)));
+  }, []);
+
+  useEffect(atualizar, [atualizar]);
+
+  const emAndamento = situacao?.emAndamento ?? false;
+  useEffect(() => {
+    if (!emAndamento) return undefined;
+    const id = window.setInterval(atualizar, INTERVALO_PROGRESSO_MS);
+    return () => window.clearInterval(id);
+  }, [emAndamento, atualizar]);
+
+  if (!situacao) return erro ? <Aviso>{erro}</Aviso> : null;
+
+  const motivo = !situacao.habilitada
+    ? "A pesquisa de IPs não está configurada no servidor (DADOS_IP_URL)."
+    : situacao.semPesquisa === 0 && !emAndamento
+      ? "Todos os IPs já têm pesquisa."
+      : undefined;
+
+  return (
+    <div className="mb-espaco-5 flex flex-wrap items-center gap-espaco-5">
+      <Botao
+        disabled={motivo !== undefined || emAndamento}
+        title={motivo}
+        onClick={() => setConfirmando(true)}
+      >
+        Pesquisar IPs sem pesquisa ({situacao.semPesquisa})
+      </Botao>
+      {emAndamento && (
+        <span className="dica">
+          Pesquisando {situacao.feitos} de {situacao.total}…
+        </span>
+      )}
+      {!emAndamento && acompanhou && (
+        <span className="dica">
+          {situacao.feitos} {situacao.feitos === 1 ? "IP pesquisado" : "IPs pesquisados"},{" "}
+          {situacao.gravados} com os dados gravados.
+        </span>
+      )}
+      {erro && <Aviso>{erro}</Aviso>}
+      {confirmando && (
+        <Confirmar
+          titulo="Pesquisar IPs"
+          rotulo="Pesquisar"
+          onFechar={() => setConfirmando(false)}
+          acao={async () => {
+            const nova = await apiAdmin.pesquisarIps();
+            setSituacao(nova);
+            setAcompanhou(true);
+          }}
+        >
+          Os {situacao.semPesquisa} IPs sem pesquisa serão consultados na DadosIpApi, um a cada
+          poucos segundos, em segundo plano. Os que falharem continuam sem pesquisa.
+        </Confirmar>
+      )}
+    </div>
+  );
+}
+
 export function AdminSeguranca() {
   const [lista, setLista] = useState<Lista>("negados");
   return (
     <Cartao titulo="Segurança">
+      <PesquisaDosIps />
       <div className="mb-espaco-5">
         <Abas abas={ABAS} ativa={lista} onEscolher={setLista} />
       </div>

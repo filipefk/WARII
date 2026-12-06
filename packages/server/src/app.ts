@@ -5,6 +5,8 @@ import { rotasDeAdmin } from "./admin/rotas.js";
 import { registrarAutenticacao } from "./auth/plugin.js";
 import { rotasDeAutenticacao } from "./auth/rotas.js";
 import { config } from "./config.js";
+import { definirLogDaPesquisaIp } from "./dadosIp/pesquisa.js";
+import { rotasDeDadosIp } from "./dadosIp/rotas.js";
 import { bancoResponde } from "./db/index.js";
 import { registrarTratamentoDeErros } from "./erros.js";
 import { rotasDeGravacoes, rotasPublicasDeGravacoes } from "./gravacoes/rotas.js";
@@ -47,6 +49,8 @@ export async function criarApp(
   await app.register(rotasPublicasDeGravacoes, { prefix: "/api/gravacoes" });
   await app.register(rotasDeAdmin, { prefix: "/api/admin" });
   await app.register(rotasDeUsuarios, { prefix: "/api/usuarios" });
+  await app.register(rotasDeDadosIp, { prefix: "/api/dados-ip" });
+  definirLogDaPesquisaIp(app.log);
 
   app.get("/api/health", async (_requisicao, resposta) => {
     resposta.header("cache-control", "no-store");

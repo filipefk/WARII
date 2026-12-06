@@ -14,6 +14,9 @@ const CAMPOS_SENSIVEIS = [
   "*.password",
   "*.token",
   "*.segredo",
+  "*.segredoWebhook",
+  "*.appToken",
+  "*.jwt",
   "*.cookie",
 ];
 

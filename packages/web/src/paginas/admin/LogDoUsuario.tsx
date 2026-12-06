@@ -7,6 +7,7 @@ import { mensagemDoErro } from "../../api/cliente";
 import { Aviso, Carregando } from "../../componentes/basicos";
 import { Abas, Modal } from "../../componentes/Modal";
 import { formatoData } from "./Admin";
+import { IpComLocal } from "./LocalDoIp";
 
 type Filtro = TipoLogUsuario | "todos";
 
@@ -41,7 +42,13 @@ function LinhaLog({ linha }: { linha: LogUsuarioDto }) {
         {formatoData.format(new Date(linha.criadoEm))}
       </span>
       <span className="tag">{ROTULO_LOG[linha.tipo]}</span>
-      <span className={linha.tipo === "login" ? "text-muted" : ""}>{descreverLog(linha)}</span>
+      <span className={linha.tipo === "login" ? "text-muted" : ""}>
+        {linha.tipo === "login" && linha.ip ? (
+          <IpComLocal ip={linha.ip} local={linha.local} rotulo="IP " />
+        ) : (
+          descreverLog(linha)
+        )}
+      </span>
     </li>
   );
 }

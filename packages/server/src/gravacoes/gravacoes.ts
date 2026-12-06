@@ -21,11 +21,14 @@ import {
   textoDoCursor,
 } from "../auditoriaSeguranca.js";
 import { config } from "../config.js";
+import { colunasDoLocal, juntarLocal, localDaLinha } from "../dadosIp/local.js";
+import { avisarIpNovo } from "../dadosIp/pesquisa.js";
 import { db, type Executor, type Transacao } from "../db/index.js";
 import {
   acessosGravacoes,
   acoesPartida,
   gravacoes,
+  ipsPesquisados,
   nomeNaPartida,
   partidas,
   participantes,
@@ -246,6 +249,7 @@ export async function registrarAcessoGravacao(gravacaoId: string, ip: string): P
         and ${acessosGravacoes.ip} = ${ip}
         and ${acessosGravacoes.criadoEm} > now() - ${JANELA_ACESSO_GRAVACAO}::interval
     )`);
+  avisarIpNovo(ip);
 }
 
 // Acessos a todas as gravações (administrador, aba Segurança), em páginas do mais recente ao mais
@@ -264,11 +268,13 @@ export async function listarAcessosDeTodasAsGravacoes(
       partidaNome: partidas.nome,
       gravadorId: usuarios.id,
       gravadorNome: usuarios.nome,
+      ...colunasDoLocal,
     })
     .from(acessosGravacoes)
     .innerJoin(gravacoes, eq(gravacoes.id, acessosGravacoes.gravacaoId))
     .innerJoin(partidas, eq(partidas.id, gravacoes.partidaId))
     .innerJoin(usuarios, eq(usuarios.id, gravacoes.usuarioId))
+    .leftJoin(ipsPesquisados, juntarLocal(acessosGravacoes.ip))
     .where(antesDoCursor(acessosGravacoes.criadoEm, antes))
     .orderBy(desc(acessosGravacoes.criadoEm))
     .limit(LINHAS_POR_PAGINA_SEGURANCA + 1);
@@ -276,6 +282,7 @@ export async function listarAcessosDeTodasAsGravacoes(
   const dtos: AcessoGravacaoAdminDto[] = pagina.map((l) => ({
     id: l.id,
     ip: l.ip,
+    local: localDaLinha(l),
     criadoEm: l.criadoEm.toISOString(),
     gravacao: { id: l.gravacaoId, url: urlDaGravacao(l.gravacaoId) },
     partida: { id: l.partidaId, nome: l.partidaNome },
@@ -292,11 +299,16 @@ export async function listarAcessosDaGravacao(gravacaoId: string): Promise<Acess
     .where(eq(gravacoes.id, gravacaoId));
   if (!existe) throw gravacaoInexistente();
   const linhas = await db
-    .select({ ip: acessosGravacoes.ip, criadoEm: acessosGravacoes.criadoEm })
+    .select({ ip: acessosGravacoes.ip, criadoEm: acessosGravacoes.criadoEm, ...colunasDoLocal })
     .from(acessosGravacoes)
+    .leftJoin(ipsPesquisados, juntarLocal(acessosGravacoes.ip))
     .where(eq(acessosGravacoes.gravacaoId, gravacaoId))
     .orderBy(desc(acessosGravacoes.criadoEm));
-  return linhas.map((l) => ({ ip: l.ip, criadoEm: l.criadoEm.toISOString() }));
+  return linhas.map((l) => ({
+    ip: l.ip,
+    local: localDaLinha(l),
+    criadoEm: l.criadoEm.toISOString(),
+  }));
 }
 
 // Apagada pelo administrador (também a que está gravando: a partida segue sem gravar).
